@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>Giriş · {{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+<div class="auth">
+  <aside class="auth-brand" aria-hidden="true">
+    <div class="auth-brand-inner">
+      <div class="brand brand-lg">
+        <img class="brand-mark" src="{{ url_for('static', filename='img/logo.svg') }}" width="40" height="40" alt="">
+        <span class="brand-name">Task<span>Flow</span></span>
+      </div>
+      <h1 class="auth-tagline">Ekibinizin işi, tek bir akışta.</h1>
+      <p class="auth-lead">Projeleri planlayın, görevleri Kanban panosunda takip edin, iş yükünü dengeli dağıtın.</p>
+      <ul class="auth-points">
+        <li><span data-icon="kanban" data-size="18"></span> Sürükle-bırak Kanban panosu</li>
+        <li><span data-icon="users" data-size="18"></span> Proje yürütücüleri ve üye rolleri</li>
+        <li><span data-icon="bell" data-size="18"></span> Teslim tarihinden önce e-posta hatırlatması</li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-card">
+      <div class="brand brand-mobile">
+        <img class="brand-mark" src="{{ url_for('static', filename='img/logo.svg') }}" width="34" height="34" alt="">
+        <span class="brand-name">Task<span>Flow</span></span>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" class="auth-tab" id="tabLogin" aria-selected="true" aria-controls="loginForm">Giriş yap</button>
+        <button type="button" role="tab" class="auth-tab" id="tabRegister" aria-selected="false" aria-controls="registerForm">Hesap oluştur</button>
+      </div>
+
+      <div id="authNotice" class="auth-notice" hidden></div>
+
+      <!-- Giriş -->
+      <form id="loginForm" class="form-stack" novalidate role="tabpanel" aria-labelledby="tabLogin">
+        <div>
+          <h2 class="auth-title">Tekrar hoş geldiniz</h2>
+          <p class="auth-sub">Hesabınıza giriş yapın.</p>
+        </div>
+        <div class="field" data-field="email">
+          <label class="field-label" for="loginEmail">E-posta</label>
+          <input id="loginEmail" class="input input-lg" type="email" autocomplete="username" placeholder="ornek@sirket.com" required>
+          <div class="field-error" role="alert"></div>
+        </div>
+        <div class="field" data-field="password">
+          <label class="field-label" for="loginPassword">Şifre</label>
+          <div id="loginPasswordSlot"></div>
+          <div class="field-error" role="alert"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="loginSubmit">Giriş yap</button>
+        <div id="demoHint" class="demo-hint" hidden></div>
+      </form>
+
+      <!-- Kayıt -->
+      <form id="registerForm" class="form-stack" novalidate role="tabpanel" aria-labelledby="tabRegister" hidden>
+        <div>
+          <h2 class="auth-title">Yeni hesap oluşturun</h2>
+          <p class="auth-sub">Hesabınızla üyesi olduğunuz projeleri görüntüleyebilirsiniz.</p>
+        </div>
+        <div class="field" data-field="name">
+          <label class="field-label" for="regName">Ad Soyad<span class="req">*</span></label>
+          <input id="regName" class="input" type="text" autocomplete="name" placeholder="Örn. Ayşe Yılmaz">
+          <div class="field-error" role="alert"></div>
+        </div>
+        <div class="field" data-field="email">
+          <label class="field-label" for="regEmail">E-posta<span class="req">*</span></label>
+          <input id="regEmail" class="input" type="email" autocomplete="email" placeholder="ornek@sirket.com">
+          <div class="field-hint">Giriş yaparken e-postanızı birebir aynı yazımla kullanın (büyük/küçük harf önemlidir).</div>
+          <div class="field-error" role="alert"></div>
+        </div>
+        <div class="field" data-field="phone">
+          <label class="field-label" for="regPhone">Telefon numarası</label>
+          <input id="regPhone" class="input" type="tel" autocomplete="tel" placeholder="+90 532 123 45 67">
+          <div class="field-error" role="alert"></div>
+        </div>
+        <div class="field" data-field="password">
+          <label class="field-label" for="regPassword">Şifre<span class="req">*</span></label>
+          <div id="regPasswordSlot"></div>
+          <div class="field-hint">En az 8 karakter; en az bir harf ve bir rakam.</div>
+          <div class="field-error" role="alert"></div>
+        </div>
+        <div class="field" data-field="password_confirm">
+          <label class="field-label" for="regPassword2">Şifre (tekrar)<span class="req">*</span></label>
+          <div id="regPassword2Slot"></div>
+          <div class="field-error" role="alert"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="registerSubmit">Hesap oluştur</button>
+      </form>
+    </div>
+    <p class="auth-foot">© TaskFlow · Proje ve Görev Yönetim Sistemi</p>
+  </main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script type="module" src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>

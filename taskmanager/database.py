@@ -8,7 +8,7 @@ import click
 from flask import current_app, g
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 logger = logging.getLogger("taskmanager.database")
 
@@ -38,6 +38,34 @@ DROP TABLE people;
 ALTER TABLE people_v2 RENAME TO people;
 COMMIT;
 PRAGMA foreign_keys = ON;
+"""
+
+# Sürüm 2 -> 3:
+#  * Kullanıcı hesapları: people.password_hash, role (admin/member), avatar_version, session_version
+#  * Proje rolleri: project_members.role ('Yürütücü' / 'Üye'); her projenin ilk üyesi Yürütücü olur
+#  * Proje içi görev numarası: tasks.task_number (#1, #2, ...) + projects.next_task_number sayacı.
+#    Mevcut görevler proje içinde oluşturulma sırasına göre 1'den başlayarak numaralandırılır.
+#  * Görev yürütücüsü: tasks.lead_person_id
+_MIGRATION_V3 = """
+BEGIN;
+ALTER TABLE projects ADD COLUMN next_task_number INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE people ADD COLUMN password_hash TEXT NULL;
+ALTER TABLE people ADD COLUMN role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member'));
+ALTER TABLE people ADD COLUMN avatar_version INTEGER NULL;
+ALTER TABLE people ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE project_members ADD COLUMN role TEXT NOT NULL DEFAULT 'Üye' CHECK (role IN ('Yürütücü', 'Üye'));
+ALTER TABLE tasks ADD COLUMN task_number INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN lead_person_id INTEGER NULL REFERENCES people(id);
+
+UPDATE tasks SET task_number = (
+    SELECT rn FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY id) AS rn FROM tasks) AS x
+     WHERE x.id = tasks.id
+);
+UPDATE projects SET next_task_number =
+    COALESCE((SELECT MAX(task_number) FROM tasks WHERE tasks.project_id = projects.id), 0) + 1;
+UPDATE project_members SET role = 'Yürütücü'
+ WHERE id IN (SELECT MIN(id) FROM project_members GROUP BY project_id);
+COMMIT;
 """
 
 
@@ -74,15 +102,19 @@ def migrate(conn: sqlite3.Connection) -> None:
     if version == 0 and _table_exists(conn, "projects"):
         version = 1  # user_version kullanılmadan önce oluşturulmuş ilk sürüm
 
-    if version == 1:
-        logger.info("Veritabanı sürüm 1'den 2'ye yükseltiliyor...")
+    for from_version, script in ((1, _MIGRATION_V2), (2, _MIGRATION_V3)):
+        if version != from_version:
+            continue
+        logger.info("Veritabanı sürüm %s'den %s'e yükseltiliyor...", from_version, from_version + 1)
         try:
-            conn.executescript(_MIGRATION_V2)
+            conn.executescript(script)
         except Exception:
             conn.rollback()
             conn.execute("PRAGMA foreign_keys = ON")
             raise
-        version = 2
+        version = from_version + 1
+        conn.execute(f"PRAGMA user_version = {version}")
+        conn.commit()
 
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

@@ -73,14 +73,15 @@ def get_mailer():
 # ---------------------------------------------------------------- messages
 def build_reminder(task):
     due = date.fromisoformat(task["due_date"]).strftime("%d.%m.%Y")
-    subject = f"Hatırlatma: #{task['id']} \"{task['title']}\" görevinin teslim tarihi yarın ({due})"
+    subject = f"Hatırlatma: {task['project_name']} #{task['task_number']} \"{task['title']}\" teslim tarihi yarın ({due})"
     lines = [
         f"Merhaba {task['person_name']},",
         "",
         f"Size atanmış olan aşağıdaki görevin son teslim tarihi yarın ({due}).",
         "",
-        f"Görev     : #{task['id']} {task['title']}",
+        f"Görev     : #{task['task_number']} {task['title']}",
         f"Proje     : {task['project_name']}",
+        f"Yürütücü  : {task.get('lead_person_name') or '-'}",
         f"Durum     : {task['status']}",
         f"Önem      : {task['priority']}",
         f"Etiket    : {task['tag']}",
@@ -90,7 +91,7 @@ def build_reminder(task):
         lines += ["", "Açıklama:", task["description"]]
     if task.get("note"):
         lines += ["", "Not:", task["note"]]
-    lines += ["", "Bu e-posta Görev Panosu tarafından otomatik olarak gönderilmiştir."]
+    lines += ["", "Bu e-posta TaskFlow tarafından otomatik olarak gönderilmiştir."]
     return subject, "\n".join(lines)
 
 
@@ -118,11 +119,11 @@ def send_due_reminders(today=None):
             error = f"{type(exc).__name__}: {exc}"[:500]
             repo.mark_notification(notification_id, "failed", error)
             summary["failed"] += 1
-            logger.error("Hatırlatma gönderilemedi: görev #%s -> %s (%s)", task["id"], task["email"], error)
+            logger.error("Hatırlatma gönderilemedi: %s #%s -> %s (%s)", task["project_name"], task["task_number"], task["email"], error)
         else:
             repo.mark_notification(notification_id, "sent")
             summary["sent"] += 1
-            logger.info("Hatırlatma gönderildi: görev #%s -> %s", task["id"], task["email"])
+            logger.info("Hatırlatma gönderildi: %s #%s -> %s", task["project_name"], task["task_number"], task["email"])
 
     if summary["checked"]:
         logger.info("Hatırlatma taraması tamamlandı: %s", summary)

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f6fa">
-  <title>Görev Panosu</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f5bd5'/%3E%3Cpath d='M10 9v10M16 9v6M22 9v13' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>{{ app_name }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -13,49 +13,64 @@
 
   <!-- ================= Sol menü (daraltılabilir) ================= -->
   <aside class="sidebar" id="sidebar" aria-label="Ana menü">
-    <div class="sidebar-head">
-      <div class="brand">
-        <span class="brand-mark"><span data-icon="kanban" data-size="18"></span></span>
-        <span class="brand-name nav-label">Görev Panosu</span>
-      </div>
-    </div>
+    <button type="button" class="sidebar-toggle collapse-toggle" id="collapseBtn" aria-controls="sidebar" aria-expanded="true"
+            aria-label="Menüyü daralt" data-tooltip="Menüyü daralt" data-tooltip-placement="right">
+      <span data-icon="chevrons-left" data-size="15" class="collapse-icon"></span>
+    </button>
 
-    <nav class="sidebar-nav">
-      <div class="nav-section">
-        <div class="nav-section-head">
-          <span class="nav-section-title">Projeler</span>
-          <button type="button" id="newProjectBtn" class="btn btn-ghost btn-xs" aria-label="Yeni proje" data-tooltip="Yeni proje" data-tooltip-placement="right">
-            <span data-icon="plus" data-size="16"></span>
-          </button>
+    <div class="sidebar-inner">
+      <div class="sidebar-head">
+        <a class="brand" href="#/projects" aria-label="{{ app_name }} ana sayfa">
+          <span class="brand-mark" id="brandMark"></span>
+          <span class="brand-name nav-label">Task<span>Flow</span></span>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <ul class="nav-list" id="primaryNav"></ul>
+
+        <div class="nav-section">
+          <div class="nav-section-head">
+            <span class="nav-section-title">Projelerim</span>
+            <button type="button" id="newProjectBtn" class="btn btn-ghost btn-xs nav-add" aria-label="Yeni proje" data-tooltip="Yeni proje" data-tooltip-placement="right">
+              <span data-icon="plus" data-size="16"></span>
+            </button>
+          </div>
+          <ul class="nav-list" id="projectNav"></ul>
         </div>
-        <ul class="nav-list" id="projectNav"></ul>
-      </div>
 
-      <div class="nav-section">
-        <div class="nav-section-head"><span class="nav-section-title">Yönetim</span></div>
-        <ul class="nav-list">
-          <li>
-            <button type="button" class="nav-item" id="navPeople" data-tooltip="Kişiler" data-tooltip-placement="right" data-tooltip-collapsed-only>
-              <span data-icon="users" data-size="18"></span>
-              <span class="nav-label">Kişiler</span>
-              <span class="nav-count" id="peopleCount"></span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="nav-item" id="navNotifications" data-tooltip="Bildirimler" data-tooltip-placement="right" data-tooltip-collapsed-only>
-              <span data-icon="bell" data-size="18"></span>
-              <span class="nav-label">Bildirimler</span>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </nav>
+        <div class="nav-section">
+          <div class="nav-section-head"><span class="nav-section-title">Yönetim</span></div>
+          <ul class="nav-list">
+            <li>
+              <button type="button" class="nav-item" id="navPeople" data-tooltip="Kişiler" data-tooltip-placement="right" data-tooltip-collapsed-only>
+                <span data-icon="users" data-size="18"></span>
+                <span class="nav-label">Kişiler</span>
+                <span class="nav-count" id="peopleCount"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="nav-item" id="navNotifications" data-tooltip="Bildirimler" data-tooltip-placement="right" data-tooltip-collapsed-only>
+                <span data-icon="bell" data-size="18"></span>
+                <span class="nav-label">Bildirimler</span>
+              </button>
+            </li>
+            <li>
+              <a class="nav-item" id="navAccount" href="#/account" data-tooltip="Hesabım" data-tooltip-placement="right" data-tooltip-collapsed-only>
+                <span data-icon="user" data-size="18"></span>
+                <span class="nav-label">Hesabım</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
 
-    <div class="sidebar-foot collapse-toggle">
-      <button type="button" class="nav-item" id="collapseBtn" aria-controls="sidebar" aria-expanded="true" data-tooltip="Menüyü genişlet" data-tooltip-placement="right" data-tooltip-collapsed-only>
-        <span data-icon="chevrons-left" data-size="18" class="collapse-icon"></span>
-        <span class="nav-label">Menüyü daralt</span>
-      </button>
+      <div class="sidebar-foot">
+        <button type="button" class="user-chip" id="userChip" data-tooltip-placement="right" data-tooltip-collapsed-only aria-label="Hesabım"></button>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm logout-btn" id="logoutBtn" aria-label="Çıkış yap" data-tooltip="Çıkış yap" data-tooltip-placement="right">
+          <span data-icon="logout" data-size="17"></span>
+        </button>
+      </div>
     </div>
   </aside>
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
@@ -66,53 +81,63 @@
       <button type="button" class="btn btn-ghost btn-icon" id="menuBtn" aria-label="Menüyü aç" aria-controls="sidebar">
         <span data-icon="menu" data-size="20"></span>
       </button>
-      <span class="mobile-title" id="mobileTitle">Görev Panosu</span>
+      <span class="mobile-title" id="mobileTitle">{{ app_name }}</span>
     </header>
 
     <main class="content">
       <div id="loadingState" class="state-block"><span class="spinner"></span> Yükleniyor…</div>
 
-      <div id="emptyState" class="empty-state" hidden>
-        <span class="empty-icon"><span data-icon="folder" data-size="24"></span></span>
-        <h2 id="emptyTitle">Henüz proje yok</h2>
-        <p id="emptyText"></p>
-        <button type="button" class="btn btn-primary" id="emptyCreateBtn"><span data-icon="plus" data-size="16"></span> Proje oluştur</button>
-      </div>
-
-      <div id="projectView" class="content" style="padding:0" hidden>
-        <!-- Proje başlığı -->
+      <!-- ===== Üzerimdeki Projeler ===== -->
+      <div id="viewProjects" class="view" hidden>
         <div class="page-head">
           <div style="min-width:0">
-            <div class="breadcrumb"><span data-icon="folder" data-size="13"></span> Projeler <span data-icon="chevron-right" data-size="13"></span> Pano</div>
-            <h1 class="page-title" id="projectTitle"></h1>
+            <h1 class="page-title">Üzerimdeki Projeler</h1>
+            <p class="page-sub" id="projectsSub"></p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-primary" id="projectsNewBtn"><span data-icon="plus" data-size="16"></span> Yeni proje</button>
+          </div>
+        </div>
+        <div class="project-cards" id="projectCards"></div>
+      </div>
+
+      <!-- ===== Proje panosu ===== -->
+      <div id="viewBoard" class="view" hidden>
+        <div class="page-head">
+          <div style="min-width:0">
+            <div class="breadcrumb">
+              <a href="#/projects"><span data-icon="grid" data-size="14"></span> Üzerimdeki Projeler</a>
+              <span data-icon="chevron-right" data-size="14"></span> Pano
+            </div>
+            <div class="page-title-row">
+              <h1 class="page-title" id="projectTitle"></h1>
+              <span class="role-pill" id="projectRole"></span>
+            </div>
             <p class="page-sub" id="projectMeta"></p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="editProjectBtn"><span data-icon="pencil" data-size="15"></span> Düzenle</button>
-            <button type="button" class="btn btn-secondary btn-sm btn-danger-text" id="deleteProjectBtn"><span data-icon="trash" data-size="15"></span> Projeyi sil</button>
+            <button type="button" class="btn btn-secondary" id="editProjectBtn" hidden><span data-icon="pencil" data-size="16"></span> Projeyi düzenle</button>
           </div>
         </div>
 
-        <!-- İstatistikler -->
         <section class="stats" id="stats" aria-label="Proje istatistikleri"></section>
 
         <!-- Proje üyeleri (görev alanının hemen üstünde) -->
         <section class="panel" aria-labelledby="membersHeading">
           <div class="panel-head">
             <div class="panel-title">
-              <span data-icon="users" data-size="16"></span>
+              <span data-icon="users" data-size="17"></span>
               <h2 id="membersHeading">Proje Üyeleri</h2>
               <span class="count-badge" id="memberCount">0</span>
             </div>
             <div class="panel-actions">
-              <button type="button" class="btn btn-secondary btn-sm" id="showPeopleBtn"><span data-icon="users" data-size="15"></span> Kişileri Göster</button>
-              <button type="button" class="btn btn-primary btn-sm btn-icon" id="addPersonBtn" aria-label="Yeni kişi ekle" data-tooltip="Yeni kişi ekle"><span data-icon="plus" data-size="16"></span></button>
+              <button type="button" class="btn btn-primary btn-sm btn-icon" id="addPersonBtn" aria-label="Yeni kullanıcı ekle" data-tooltip="Yeni kullanıcı ekle" hidden><span data-icon="plus" data-size="17"></span></button>
             </div>
           </div>
           <div class="panel-body members-body">
             <div class="member-list" id="memberList"></div>
-            <div class="member-add" id="memberAdd">
-              <button type="button" class="btn btn-secondary btn-sm" id="memberAddBtn"><span data-icon="user-plus" data-size="15"></span> Üye ekle</button>
+            <div class="member-add" id="memberAdd" hidden>
+              <button type="button" class="btn btn-secondary btn-sm" id="memberAddBtn"><span data-icon="user-plus" data-size="16"></span> Üye ekle</button>
             </div>
           </div>
         </section>
@@ -126,14 +151,14 @@
             </div>
             <div class="toolbar">
               <div class="input-icon">
-                <span data-icon="search" data-size="15"></span>
+                <span data-icon="search" data-size="16"></span>
                 <input type="search" class="input input-sm" id="taskSearch" placeholder="Görev ara veya #numara" aria-label="Görev ara">
               </div>
               <div id="filterSlots" style="display:contents"></div>
-              <button type="button" class="btn btn-ghost btn-sm" id="clearFilters" hidden><span data-icon="x" data-size="14"></span> Temizle</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearFilters" hidden><span data-icon="x" data-size="15"></span> Temizle</button>
             </div>
             <button type="button" class="btn btn-primary btn-sm toggle-form" id="toggleTaskForm" aria-expanded="false" aria-controls="taskFormCollapse" data-tooltip="Yeni görev ekle">
-              <span data-icon="plus" data-size="16"></span><span class="btn-label">Yeni görev</span>
+              <span data-icon="plus" data-size="17"></span><span class="btn-label">Yeni görev</span>
             </button>
           </div>
 
@@ -145,6 +170,17 @@
 
           <div class="board" id="board"></div>
         </section>
+      </div>
+
+      <!-- ===== Hesabım ===== -->
+      <div id="viewAccount" class="view" hidden>
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Hesabım</h1>
+            <p class="page-sub">Profil bilgilerinizi, fotoğrafınızı ve şifrenizi yönetin.</p>
+          </div>
+        </div>
+        <div id="accountContent" class="account-content"></div>
       </div>
     </main>
   </div>

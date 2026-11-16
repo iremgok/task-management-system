@@ -44,7 +44,7 @@ def run(app):
 
 
 def test_reminder_sent_one_day_before_once(app, client, setup, mailer):
-    task = make_task(client, setup["pid"], assigned_person_id=setup["ayse"], due_date=TOMORROW, title="Sunum")
+    task = make_task(client, setup["pid"], assigned_person_id=setup["ayse"], due_date=TOMORROW, title="Sunum", lead_person_id=setup["ayse"])
     make_task(client, setup["pid"], assigned_person_id=setup["ayse"], due_date=(TODAY + timedelta(days=2)).isoformat())
     make_task(client, setup["pid"], assigned_person_id=setup["ayse"], due_date=TODAY.isoformat())
 
@@ -52,8 +52,8 @@ def test_reminder_sent_one_day_before_once(app, client, setup, mailer):
     assert summary["sent"] == 1
     to, subject, body = mailer.sent[0]
     assert to == "ayse@example.com"
-    assert f"#{task['id']}" in subject and "Sunum" in subject
-    assert "Demo Proje" in body
+    assert f"#{task['task_number']}" in subject and "Sunum" in subject
+    assert "Demo Proje" in body and "Yürütücü  : Ayşe" in body
 
     # ikinci tarama aynı hatırlatmayı tekrar göndermez
     assert run(app)["sent"] == 0

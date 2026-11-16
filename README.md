@@ -1,27 +1,15 @@
-# Proje ve Görev Yönetim Sistemi
+# TaskFlow — Proje ve Görev Yönetim Sistemi
 
-Ekiplerin proje bazında görevleri **Kanban panosunda** takip ettiği, sade ve kurumsal görünümlü
-bir proje/görev yönetim uygulaması.
+Ekiplerin proje bazında görevleri **Kanban panosunda** takip ettiği, kullanıcı girişli, sade ve kurumsal
+görünümlü bir proje/görev yönetim uygulaması.
 
 - **Sunucu:** Python + Flask (tek uygulama, ek servis yok)
-- **Veritabanı:** SQLite (CHECK, UNIQUE, FOREIGN KEY kısıtları; sürümlü şema geçişi)
+- **Veritabanı:** SQLite (CHECK, UNIQUE, FOREIGN KEY kısıtları, tetikleyiciler; sürümlü şema geçişi)
 - **Arayüz:** HTML + CSS + JavaScript ES modülleri (framework yok), `fetch` ile REST JSON API
-- **E-posta:** Python `smtplib` (SMTP) + uygulama içi zamanlayıcı
+- **Güvenlik:** scrypt ile hash'lenmiş şifreler, imzalı HttpOnly oturum çerezi, CSRF başlık kontrolü,
+  giriş denemesi sınırlama, proje bazlı yetkilendirme
 
-## Özellikler
-
-| Alan | Neler var |
-|---|---|
-| Projeler | Oluşturma, yeniden adlandırma, silme (onay penceresiyle; görevler, bildirim kayıtları ve üyelikler birlikte silinir, kişiler kalır) |
-| Kişiler | Ekleme / düzenleme / silme, arama; Ad Soyad, e-posta, telefon. E-posta benzersizliği **büyük/küçük harfe duyarlı** (`Ali@x.com` ≠ `ali@x.com`) |
-| Proje üyeleri | Üye ekleme/çıkarma, "Kişileri Göster" modalı, "+" ile yeni kişi. Üyenin üzerine gelince görev istatistikleri (toplam görev, kazanılan puan, tamamlanan, devam eden, geciken) |
-| Görevler | Başlık, açıklama, not, atanacak kişi, son teslim tarihi, puan (1-2-3-5-8-13), önem, etiket (FEATURE, FIX, BUG, IMPROVEMENT, RESEARCH, DOCUMENTATION). Düzenleme ve silme. `#1, #2…` numaraları silinse bile tekrar kullanılmaz |
-| Kanban | Sürükle-bırak (fare + dokunmatik), hedef sütun vurgusu, otomatik kaydırma; kart menüsünden de durum değiştirilebilir. Değişiklik anında veritabanına kaydedilir |
-| Pano | Toplam açık iş, devam eden, tamamlanan ve atanmamış iş **sayıları**; arama, kişi ve etiket filtreleri |
-| Teslim tarihi | Gecikmiş (kırmızı), bugün/yakın (sarı) vurgusu; **1 gün önce** atanan kişiye otomatik e-posta |
-| Arayüz | Daraltılabilir sidebar (ikon + tooltip, tercih hatırlanır), mobilde açılır menü, özel dropdown'lar, modal/onay pencereleri, yükleniyor/başarı/hata bildirimleri, responsive |
-
-## Kurulum ve Çalıştırma
+## Hızlı Başlangıç
 
 Gereksinim: Python 3.10+
 
@@ -33,46 +21,96 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Tarayıcıda **http://127.0.0.1:5000** adresini açın.
+Tarayıcıda **http://127.0.0.1:5000** adresini açın; giriş ekranı gelir.
 
-- Veritabanı `instance/taskmanager.sqlite3` konumunda otomatik oluşturulur.
-- **Boş** bir veritabanıyla ilk açılışta örnek veriler (10 kişi, 3 proje, 26 görev) otomatik yüklenir.
-  Veritabanında zaten veri varsa hiçbir şey eklenmez.
-- Örnek verileri sonradan görmek için: `python seed.py --reset` (mevcut veritabanı önce
-  `instance/taskmanager.backup-<tarih>.sqlite3` olarak yedeklenir).
-- Eski sürümle oluşturulmuş veritabanları ilk açılışta **verileri korunarak** yeni şemaya yükseltilir.
+| Demo hesabı | E-posta | Şifre |
+|---|---|---|
+| Yönetici | `ayse.yilmaz@example.com` | `TaskFlow2026` |
+| Kullanıcı (ör.) | `can.ozturk@example.com` | `TaskFlow2026` |
+
+Tüm demo kullanıcılarının şifresi `TaskFlow2026`'dır. Giriş ekranındaki **"Bilgileri doldur"** butonu demo
+yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otomatik gizlenir).
+
+## Örnek Veriler
+
+- **Boş** bir veritabanıyla ilk açılışta otomatik yüklenir: 10 kullanıcı, 3 proje, 26 görev; görevler üç
+  duruma, farklı etiketlere, atanmış/atanmamış ve yaklaşan/geçmiş teslim tarihlerine dağıtılmıştır.
+- `python seed.py` — örnek verileri **mevcut verileri silmeden** ekler (aynı e-postalı kişi varsa yenisini
+  oluşturmaz). Demo yalnızca bir kez yüklenir.
+- `python seed.py --reset` — mevcut veritabanını `instance/taskmanager.backup-<tarih>.sqlite3` olarak
+  yedekler ve sıfırdan örnek verilerle oluşturur.
+- Eski sürümlerle oluşturulmuş veritabanları ilk açılışta **verileri korunarak** yükseltilir.
+
+## Kullanıcılar ve Yetkiler
+
+| Rol | Ne yapabilir |
+|---|---|
+| **Yönetici** (sistem) | Kullanıcı ekler, kullanıcı bilgilerini / rolünü / şifresini düzenler |
+| **Kullanıcı** (sistem) | Kendi hesabını yönetir, proje oluşturur |
+| **Yürütücü** (proje) | Projeyi düzenler, üye ekler/çıkarır, üye rollerini değiştirir, görev yürütücüsü olarak seçilebilir |
+| **Üye** (proje) | Projenin görevlerini görür, oluşturur, düzenler, sürükleyip taşır ve siler |
+
+- Kullanıcı **yalnızca üyesi olduğu projeleri** görür. Üyesi olmadığı bir projeye (URL ile bile) erişemez;
+  sunucu bu durumda projenin varlığını açığa çıkarmamak için 404 döner.
+- Projeyi oluşturan kişi otomatik olarak projenin **Yürütücüsü** olur. Projede en az bir Yürütücü kalmalıdır.
+- Giriş ekranından hesap oluşturulabilir (`ALLOW_REGISTRATION=false` ile kapatılabilir). Sistemde hiç
+  yönetici yoksa ilk oluşturulan hesap yönetici olur.
+- Eski sürümden kalan kişilerin şifresi yoktur; yönetici **Kişiler → Düzenle** ekranından şifre tanımlayarak
+  bu kişilerin giriş yapmasını sağlar.
+- **Bu sürümde proje ve kişi silme yoktur** (arayüzde buton, API'de uç nokta bulunmaz). Görev silinebilir.
+
+## Özellikler
+
+| Alan | Neler var |
+|---|---|
+| Giriş / hesap | E-posta + şifre ile giriş, hesap oluşturma, anlaşılır hata mesajları, oturum süresi dolunca girişe yönlendirme, çıkış |
+| Hesabım | Profil fotoğrafı yükleme/kaldırma (PNG, JPEG, WEBP, GIF; ≤ 2 MB), ad soyad, e-posta, telefon düzenleme, şifre değiştirme (diğer cihazlardaki oturumlar kapanır) |
+| Üzerimdeki Projeler | Giriş sonrası ana ekran: proje adı, rolünüz, proje yürütücü(ler)i, toplam / devam eden / tamamlanan görev sayısı, ilerleme |
+| Görevler | Başlık, açıklama, not, **proje yürütücüsü**, atanacak kişi, son teslim tarihi, iş yükü puanı, önem, etiket. Düzenleme ve onaylı silme |
+| Kanban | YAPILACAK / DEVAM EDİYOR / TAMAMLANDI; soft mavi-gri, amber ve yeşil sütunlar; fare ve dokunmatik sürükle-bırak; durum anında veritabanına kaydedilir |
+| İstatistikler | Toplam açık iş, devam eden, tamamlanan, atanmamış iş sayıları ve puan karşılıkları; üye başına açık iş yükü |
+| Bildirimler | Teslim tarihinden 1 gün önce atanan kişiye otomatik e-posta (tekrar gönderilmez, gönderim kayıtları tutulur) |
+| Sidebar | İkon butonuyla daraltılıp genişletilir (tercih hatırlanır), daraltılmışken ikon + tooltip; mobilde açılır menü |
+
+## İş Kuralları
+
+- **Proje adı** 1–100, **görev başlığı** 1–150 karakter; baştaki/sondaki boşluklar temizlenir, yalnızca boşluktan
+  oluşan değerler reddedilir. Kontrol arayüzde, sunucuda ve veritabanı `CHECK` kısıtında yapılır.
+- **İş yükü puanı** saat değildir; yalnızca **1, 2, 3, 5, 8, 13** (arayüzde yalnızca bu seçenekler, sunucuda
+  doğrulama, veritabanında `CHECK`). 4, 6, 10 gibi değerler reddedilir.
+- **E-posta benzersizliği büyük/küçük harfe duyarlıdır:** `Ali@x.com` ve `ali@x.com` iki ayrı kayıttır
+  (veritabanında BINARY karşılaştırmalı `UNIQUE`). Girişte e-posta birebir aynı yazımla kullanılmalıdır.
+- **Proje üyeliği:** `UNIQUE(project_id, person_id)`; aynı kişi bir projeye iki kez eklenemez, farklı projelerde
+  yer alabilir.
+- **Görev ataması:** en fazla bir kişi (`assigned_person_id`, `NULL` = atanmamış) ve yalnızca projenin üyesi.
+- **Görev yürütücüsü** (`lead_person_id`) atanan kişiden ayrı bir alandır ve projede Yürütücü rolündeki biri olmalıdır.
+- **Görev numaraları** proje içinde **#1'den** başlar, sırayla artar ve silinen numaralar tekrar kullanılmaz
+  (`projects.next_task_number` sayacı + `UNIQUE(project_id, task_number)`).
+- Yeni görev her zaman **Yapılacak** durumunda başlar. Son teslim tarihi geçmiş bir gün olamaz.
+- **Açık iş yükü** = Yapılacak + Devam Ediyor görevlerinin puan toplamı; Tamamlandı görevler dahil edilmez.
+  **Atanmamış** görevlerin açık puanı ayrıca gösterilir.
 
 ## E-posta Hatırlatmaları
 
-`python run.py` ile birlikte arka planda bir zamanlayıcı başlar ve varsayılan olarak 5 dakikada bir
-**son teslim tarihi yarın olan** görevleri tarar. Tarayıcının açık olması gerekmez.
+`python run.py` ile arka planda bir zamanlayıcı başlar ve varsayılan olarak 5 dakikada bir **son teslim tarihi
+yarın olan**, atanmış ve tamamlanmamış görevleri tarar. Her gönderim `task_notifications` tablosuna kaydedilir;
+aynı görev + aynı teslim tarihi için hatırlatma bir kez gönderilir, başarısızlar sınırlı sayıda yeniden denenir.
 
-- Yalnızca **atanmış** ve **tamamlanmamış** görevler için gönderilir.
-- Her gönderim `task_notifications` tablosuna kaydedilir (gönderildi / başarısız / gönderiliyor,
-  deneme sayısı, hata mesajı). Aynı görev + aynı teslim tarihi için hatırlatma **bir kez** gönderilir;
-  teslim tarihi değişirse yeni tarih için yeniden gönderilir.
-- Başarısız gönderimler loglanır ve en fazla `REMINDER_MAX_ATTEMPTS` kez yeniden denenir.
-- Kayıtlar arayüzde **Bildirimler** menüsünden görülebilir; "Şimdi kontrol et" ile tarama elle tetiklenebilir.
-
-**SMTP ayarı:** `.env.example` dosyasını `.env` olarak kopyalayıp `SMTP_HOST`, `SMTP_PORT`,
-`SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` değerlerini girin (ör. Gmail için uygulama şifresi).
-`SMTP_HOST` boşsa uygulama **konsol modunda** çalışır: e-postalar gönderilmez, içerikleri
-`instance/taskmanager.log` dosyasına yazılır.
-
-Sunucu sürekli açık değilse taramayı işletim sisteminin zamanlayıcısından da çalıştırabilirsiniz:
+**SMTP ayarı:** `.env.example` dosyasını `.env` olarak kopyalayıp `SMTP_*` ve `MAIL_FROM` değerlerini girin.
+`SMTP_HOST` boşsa uygulama **konsol modunda** çalışır: e-postalar gönderilmez, `instance/taskmanager.log`
+dosyasına yazılır. Taramayı işletim sisteminin zamanlayıcısından da çalıştırabilirsiniz:
 
 ```bash
-flask --app taskmanager send-reminders            # bir kez tara ve gönder
-flask --app taskmanager send-reminders --date 2026-11-20   # test: o günü "bugün" say
+flask --app taskmanager send-reminders
 ```
 
 ## Testler
 
 ```bash
-pytest                       # 91 birim/API testi (iş kuralları, geçiş, bildirimler)
+pytest                       # 102 birim/API testi: iş kuralları, yetkilendirme, geçiş, bildirimler
 ```
 
-Gerçek tarayıcıyla uçtan uca arayüz testleri (sistemdeki Microsoft Edge kullanılır):
+Gerçek tarayıcıyla uçtan uca kabul testleri (sistemdeki Microsoft Edge kullanılır):
 
 ```bash
 pip install -r requirements-dev.txt
@@ -80,72 +118,55 @@ pip install -r requirements-dev.txt
 # bash:        RUN_E2E=1 pytest tests/e2e -v
 ```
 
-E2E testleri proje CRUD, kişi CRUD ve harfe duyarlı e-posta, görev oluşturma (not, etiket, tarih),
-atama/atamayı kaldırma, fare ve dokunmatik sürükle-bırak, istatistiklerin güncellenmesi, üye
-popover verileri, bildirim gönderimi, sidebar daraltma ve mobil görünümü kapsar. Ekran görüntüleri
-`tests/e2e/screenshots/` klasörüne kaydedilir.
+E2E testleri; giriş ve hesap oluşturma, Hesabım, yalnızca üye olunan projelerin görünmesi, silme seçeneklerinin
+olmaması, görev silme, yürütücü seçimi, puan seçenekleri, karakter sınırları, harfe duyarlı e-posta, mükerrer
+üyelik, açık iş yükü, Kanban ve sürükle-bırak (fare + dokunmatik), #1'den başlayan numaralar, sidebar ve mobil
+görünümü kapsar. Ekran görüntüleri `tests/e2e/screenshots/` klasörüne kaydedilir.
 
 ## Proje Yapısı
 
 ```
 ├── run.py                      # Sunucu + hatırlatma zamanlayıcısı
-├── seed.py                     # Örnek veri yükleme (--reset ile yedekleyip sıfırlar)
-├── .env.example                # SMTP ve zamanlayıcı ayarları
+├── seed.py                     # Örnek veri (ekleyerek; --reset ile yedekleyip sıfırlar)
+├── .env.example                # Oturum, SMTP ve zamanlayıcı ayarları
 ├── taskmanager/
-│   ├── __init__.py             # Uygulama fabrikası, yapılandırma, loglama
-│   ├── routes.py               # REST JSON API
-│   ├── services.py             # İş kuralları ve doğrulama
+│   ├── __init__.py             # Uygulama fabrikası, yapılandırma, sayfa yönlendirmeleri, güvenlik başlıkları
+│   ├── auth.py                 # Şifre hash'leme, oturum, giriş denemesi sınırlama
+│   ├── routes.py               # REST JSON API (+ giriş/CSRF koruması)
+│   ├── services.py             # İş kuralları, doğrulama, yetki kontrolü
 │   ├── notifications.py        # E-posta gönderimi, zamanlayıcı, CLI komutu
 │   ├── demo_data.py            # Örnek veriler
 │   ├── repository.py           # SQL sorguları
-│   ├── database.py             # Bağlantı ve sürümlü şema geçişi
+│   ├── database.py             # Bağlantı ve sürümlü şema geçişi (v1 → v2 → v3)
 │   ├── schema.sql
-│   ├── templates/index.html
+│   ├── templates/              # index.html (uygulama), login.html (giriş)
 │   └── static/
-│       ├── style.css           # Tasarım token'ları ve bileşen stilleri
-│       └── js/
-│           ├── app.js          # Durum yönetimi ve ekran bölümleri
-│           ├── board.js        # Kanban + sürükle-bırak
-│           ├── forms.js        # Proje / kişi / görev formları
-│           ├── ui.js           # Toast, modal, onay, dropdown, menü, tooltip, popover
-│           ├── api.js          # API istemcisi
-│           ├── validation.js   # İstemci tarafı doğrulama
-│           ├── dom.js          # DOM, ikon, avatar, tarih yardımcıları
-│           └── constants.js
+│       ├── style.css
+│       ├── img/logo.svg
+│       └── js/                 # app, login, board, forms, ui, api, validation, dom, constants
 └── tests/                      # pytest + tests/e2e (Playwright)
 ```
 
 ## API
 
-Hatalarda `{"error": "...", "field": "<hatalı alan>"}` döner (400 doğrulama, 404 bulunamadı, 409 çakışma).
+Tüm uç noktalar (giriş/kayıt hariç) oturum gerektirir (401). Durum değiştiren isteklerde
+`X-Requested-With: fetch` başlığı zorunludur. Hatalarda `{"error": "...", "field": "<alan>"}` döner.
 
 | Yöntem | Uç nokta | Açıklama |
 |---|---|---|
-| GET / POST | `/api/projects` | Projeleri listele / oluştur `{name}` |
-| GET / PUT / DELETE | `/api/projects/<id>` | Proje getir / yeniden adlandır / sil |
-| GET / POST | `/api/people` | Kişileri listele / ekle `{name, email, phone?}` |
-| PUT / DELETE | `/api/people/<id>` | Kişiyi güncelle / sil (görevleri atanmamış olur) |
-| GET / POST | `/api/projects/<id>/members` | Üyeleri listele / ekle `{person_id}` |
-| DELETE | `/api/projects/<id>/members/<person_id>` | Üyeyi çıkar (bu projedeki görevleri atanmamış olur) |
-| GET | `/api/projects/<id>/tasks` | Görevler + `stats` + üye istatistikleri (`members`) + `workload` |
-| POST | `/api/projects/<id>/tasks` | Görev oluştur `{title, description, note, priority, effort_points, tag, due_date, assigned_person_id}` |
-| PUT / DELETE | `/api/tasks/<id>` | Görevi güncelle (kısmi) / sil |
-| PUT | `/api/tasks/<id>/status` | Durum `{status}` (sürükle-bırak bunu kullanır) |
-| PUT | `/api/tasks/<id>/assignee` | Atama `{assigned_person_id}` (`null` = atanmamış) |
-| GET / POST | `/api/notifications`, `/api/notifications/run` | Bildirim kayıtları / taramayı elle çalıştır |
-
-## İş Kuralları
-
-- Proje adı 1–100, görev başlığı 1–150 karakter (trim sonrası); açıklama ≤ 2000, not ≤ 1000.
-- Kişi adı ve e-posta zorunlu; e-posta formatı kontrol edilir ve **harfe duyarlı** benzersizdir.
-  Telefon isteğe bağlıdır; girilirse 10–15 hane olmalıdır.
-- Aynı kişi bir projeye iki kez eklenemez. Görev yalnızca proje üyesine atanabilir veya atanmamış kalır.
-- Yeni görev her zaman **Yapılacak** durumunda başlar. Puan yalnızca 1, 2, 3, 5, 8, 13.
-- Son teslim tarihi geçmiş bir gün olamaz (zaten gecikmiş bir görevin tarihi değiştirilmeden düzenlenebilir).
-- **Açık iş** = Yapılacak + Devam Ediyor durumundaki görevler. Üyenin **kazanılan puanı** tamamladığı
-  görevlerin puan toplamı; **açık iş yükü** tamamlanmamış görevlerinin puan toplamıdır.
-- **Geciken görev** = teslim tarihi bugünden önce olan ve tamamlanmamış görev.
-
-## Kapsam Dışı
-
-Kullanıcı girişi ve yetkilendirme, dosya ekleri.
+| GET | `/api/auth/config` | Kayıt açık mı, demo ipucu |
+| POST | `/api/auth/login`, `/api/auth/register`, `/api/auth/logout` | Giriş, hesap oluşturma, çıkış |
+| GET | `/api/auth/me` | Oturumdaki kullanıcı |
+| PUT | `/api/me`, `/api/me/password` | Profil, şifre değiştirme |
+| POST / DELETE | `/api/me/avatar` | Profil fotoğrafı yükle / kaldır |
+| GET / POST | `/api/projects` | Üyesi olunan projeler (kart istatistikleriyle) / yeni proje |
+| GET / PUT | `/api/projects/<id>` | Proje / yeniden adlandır (Yürütücü) |
+| GET / POST | `/api/people` | Kişiler / yeni kullanıcı (yönetici) |
+| PUT | `/api/people/<id>` | Kullanıcıyı düzenle (yönetici) |
+| GET | `/api/people/<id>/avatar` | Profil fotoğrafı |
+| GET / POST | `/api/projects/<id>/members` | Üyeler / üye ekle (Yürütücü) |
+| PUT / DELETE | `/api/projects/<id>/members/<person_id>` | Rol değiştir / projeden çıkar (Yürütücü) |
+| GET / POST | `/api/projects/<id>/tasks` | Pano verisi / görev oluştur |
+| PUT / DELETE | `/api/tasks/<id>` | Görevi güncelle / sil |
+| PUT | `/api/tasks/<id>/status`, `/api/tasks/<id>/assignee` | Durum (sürükle-bırak), atama |
+| GET / POST | `/api/notifications`, `/api/notifications/run` | Bildirim kayıtları / taramayı çalıştır |

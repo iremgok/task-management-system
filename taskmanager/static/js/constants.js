@@ -26,5 +26,10 @@ export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;
 export const PHONE_DIGITS = [10, 15];
 
+export const LEAD = "Yürütücü";
+export const MEMBER = "Üye";
+export const PASSWORD_MIN = 8;
+export const APP_NAME = "TaskFlow";
+
 /** Teslim tarihine bu kadar gün (veya daha az) kalan görevler "yaklaşan" olarak vurgulanır. */
 export const DUE_SOON_DAYS = 3;

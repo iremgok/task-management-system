@@ -14,32 +14,38 @@ function taskCard(task, today, flashId) {
   const done = task.status === DONE;
   const due = dueInfo(task.due_date, today, done);
   const prioKey = PRIORITY_KEY[task.priority];
-  const assignee = task.assigned_person_id ? { id: task.assigned_person_id, name: task.assigned_person_name || "?" } : null;
+  const assignee = task.assigned_person_id
+    ? { id: task.assigned_person_id, name: task.assigned_person_name || "?", avatar_version: task.assigned_avatar_version }
+    : null;
 
   return h("article", {
     class: `task-card${done ? " is-done" : ""}${task.id === flashId ? " is-flash" : ""}`,
     tabindex: "0",
     "data-id": task.id,
+    "data-number": task.task_number,
     "data-status": task.status,
-    "aria-label": `#${task.id} ${task.title}, ${task.status}`,
+    "aria-label": `#${task.task_number} ${task.title}, ${task.status}`,
   },
     h("div", { class: "card-top" },
-      h("span", { class: "card-id" }, `#${task.id}`),
+      h("span", { class: "card-id", title: "Görev numarası" }, `#${task.task_number}`),
       h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, task.tag),
       h("button", {
         type: "button", class: "btn btn-ghost btn-xs card-menu", "data-action": "menu",
-        "aria-label": `#${task.id} işlemleri`, "aria-haspopup": "menu", "aria-expanded": "false",
+        "aria-label": `#${task.task_number} işlemleri`, "aria-haspopup": "menu", "aria-expanded": "false",
       }, icon("more", 16)),
     ),
     h("p", { class: "card-title" }, task.title),
     task.description ? h("p", { class: "card-desc" }, task.description) : null,
+    task.lead_person_id
+      ? h("div", { class: "card-lead", title: "Proje yürütücüsü" }, icon("star", 12), h("span", {}, "Yürütücü:"), h("strong", {}, task.lead_person_name))
+      : null,
     h("div", { class: "card-meta" },
       due ? h("span", { class: `chip chip-due-${due.tone}`, title: due.title }, icon(due.tone === "overdue" ? "alert" : "calendar", 12), due.label) : null,
       h("span", { class: "chip", title: `${task.effort_points} iş yükü puanı` }, icon("zap", 12), String(task.effort_points)),
       h("span", { class: `chip chip-prio-${prioKey}`, title: `Önem: ${task.priority}` }, icon("flag", 12), task.priority),
       h("span", { class: "card-foot-right" },
         task.note ? h("span", { class: "card-note", title: `Not: ${task.note}` }, icon("note", 14)) : null,
-        avatar(assignee, "sm"),
+        avatar(assignee, "sm", { title: assignee ? `Atanan: ${assignee.name}` : "Atanmamış" }),
       ),
     ),
   );

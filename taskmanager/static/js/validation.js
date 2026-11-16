@@ -1,5 +1,14 @@
 // İstemci tarafı doğrulama. Sunucudaki kurallarla aynıdır; sunucu yine de son sözü söyler.
-import { EFFORT_POINTS, EMAIL_RE, LIMITS, PHONE_DIGITS, PHONE_RE, PRIORITIES, TAGS } from "./constants.js";
+import { EFFORT_POINTS, EMAIL_RE, LIMITS, PASSWORD_MIN, PHONE_DIGITS, PHONE_RE, PRIORITIES, TAGS } from "./constants.js";
+
+/** Şifre kuralı (sunucuyla aynı): en az 8 karakter, en az bir harf ve bir rakam. */
+export function validatePassword(password) {
+  if (!password) return "Şifre zorunludur.";
+  if (password.length < PASSWORD_MIN) return `Şifre en az ${PASSWORD_MIN} karakter olmalıdır.`;
+  if (password.length > 128) return "Şifre en fazla 128 karakter olabilir.";
+  if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(password) || !/\d/.test(password)) return "Şifre en az bir harf ve bir rakam içermelidir.";
+  return null;
+}
 
 export function validateProjectName(name) {
   const value = (name || "").trim();
@@ -18,8 +27,11 @@ export function validatePhone(phone) {
   return null;
 }
 
-/** @returns {Record<string, string>} alan -> hata mesajı */
-export function validatePerson({ name, email, phone }) {
+/**
+ * @param passwordRequired yeni hesapta zorunlu; düzenlemede boş bırakılırsa şifre değişmez
+ * @returns {Record<string, string>} alan -> hata mesajı
+ */
+export function validatePerson({ name, email, phone, password }, { passwordRequired = false } = {}) {
   const errors = {};
   const n = (name || "").trim();
   const e = (email || "").trim();
@@ -29,6 +41,10 @@ export function validatePerson({ name, email, phone }) {
   else if (e.length > LIMITS.email || !EMAIL_RE.test(e)) errors.email = "Geçerli bir e-posta adresi giriniz (ör. ad@alanadi.com).";
   const phoneError = validatePhone(phone);
   if (phoneError) errors.phone = phoneError;
+  if (passwordRequired || password) {
+    const passwordError = validatePassword(password);
+    if (passwordError) errors.password = passwordError;
+  }
   return errors;
 }
 

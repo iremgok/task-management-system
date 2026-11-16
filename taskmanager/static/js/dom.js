@@ -63,7 +63,29 @@ const ICONS = {
   tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
   move: '<path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  star: '<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+  "panel-left": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  "eye-off": '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20"/>',
 };
+
+/** TaskFlow logosu: yuvarlatılmış kare içinde akan üç görev çizgisi ve ilerleme noktası. */
+export function logoMark(size = 32) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = LOGO_SVG_INNER;
+  return svg;
+}
+export const LOGO_SVG_INNER = '<rect width="32" height="32" rx="9" fill="#4f5bd5"/><path d="M9 11h9M9 16h14M9 21h6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="21.5" cy="21" r="2.4" fill="#a5b0ff"/>';
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -101,13 +123,29 @@ export function initials(name = "") {
   return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toLocaleUpperCase("tr-TR") || "?";
 }
 
-export function avatar(person, size = "md") {
-  if (!person) return h("span", { class: `avatar avatar-${size} avatar-empty`, title: "Atanmamış" }, icon("user-x", size === "xs" ? 11 : 13));
-  return h("span", {
+/** Profil fotoğrafı adresi; avatar_version değişince tarayıcı önbelleği yenilenir. */
+export function avatarUrl(id, version) {
+  return version ? `/api/people/${id}/avatar?v=${version}` : null;
+}
+
+/**
+ * Kişi avatarı: profil fotoğrafı varsa fotoğraf, yoksa renkli baş harfler.
+ * person: { id, name, avatar_version? }
+ */
+export function avatar(person, size = "md", { title } = {}) {
+  if (!person) return h("span", { class: `avatar avatar-${size} avatar-empty`, title: title || "Atanmamış" }, icon("user-x", size === "xs" ? 11 : 13));
+  const el = h("span", {
     class: `avatar avatar-${size}`,
     style: `--avatar:${colorFor(person.id)}`,
-    title: person.name,
+    title: title || person.name,
   }, initials(person.name));
+  const url = avatarUrl(person.id, person.avatar_version);
+  if (url) {
+    const img = h("img", { src: url, alt: "", loading: "lazy", decoding: "async" });
+    img.addEventListener("error", () => img.remove()); // fotoğraf yüklenemezse baş harfler kalır
+    el.append(img);
+  }
+  return el;
 }
 
 // ---------------------------------------------------------------- dates
