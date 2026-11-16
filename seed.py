@@ -1,46 +1,40 @@
-"""Örnek verilerle veritabanını doldurur: python seed.py
+"""Örnek verileri yükler.
 
-Belgedeki test senaryolarına uygun bir demo oluşturur:
-- "Web Sitesi Yenileme" projesi; Ayşe ve Mehmet üye, Zeynep üye değil.
-- Ayşe'nin 3 (Yapılacak), 5 (Devam Ediyor) ve 8 (Tamamlandı) puanlık görevleri
-  -> Ayşe'nin açık iş yükü 8 puan.
-Veritabanında zaten proje varsa hiçbir şey yapmaz.
+    python seed.py           Veritabanı boşsa örnek verileri ekler (mevcut verilere dokunmaz).
+    python seed.py --reset   Mevcut veritabanını yedekleyip örnek verilerle sıfırdan oluşturur.
+
+Not: Uygulama boş bir veritabanıyla ilk kez açıldığında örnek veriler zaten otomatik yüklenir.
 """
 
-from taskmanager import create_app
-from taskmanager import repository as repo
+import argparse
+import os
+import shutil
+from datetime import datetime
+
+from taskmanager import create_app, demo_data
 
 
-def seed():
-    app = create_app()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--reset", action="store_true", help="Veritabanını yedekleyip sıfırdan örnek verilerle oluştur.")
+    args = parser.parse_args()
+
+    if args.reset:
+        probe = create_app({"SEED_DEMO_DATA": False})
+        path = probe.config["DATABASE"]
+        if os.path.exists(path):
+            backup = f"{os.path.splitext(path)[0]}.backup-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
+            shutil.move(path, backup)
+            print(f"Mevcut veritabanı yedeklendi: {backup}")
+
+    app = create_app({"SEED_DEMO_DATA": False})
     with app.app_context():
-        if repo.list_projects():
-            print("Veritabanında zaten veri var; örnek veri eklenmedi.")
-            return
-
-        ayse = repo.insert_person("Ayşe Yılmaz", "ayse@example.com")
-        mehmet = repo.insert_person("Mehmet Demir", "mehmet@example.com")
-        repo.insert_person("Zeynep Kaya", "zeynep@example.com")
-
-        web = repo.insert_project("Web Sitesi Yenileme")
-        repo.insert_member(web, ayse)
-        repo.insert_member(web, mehmet)
-
-        repo.insert_task(web, "Ana sayfa taslağını hazırla", "Orta", 3, ayse)
-        t2 = repo.insert_task(web, "Giriş formunu kodla", "Yüksek", 5, ayse)
-        t3 = repo.insert_task(web, "Renk paletini belirle", "Düşük", 8, ayse)
-        t4 = repo.insert_task(web, "Sunucu kurulumunu yap", "Yüksek", 13, mehmet)
-        repo.insert_task(web, "Footer metinlerini yaz", "Düşük", 2, None)
-        repo.update_task_status(t2, "Devam Ediyor")
-        repo.update_task_status(t3, "Tamamlandı")
-        repo.update_task_status(t4, "Devam Ediyor")
-
-        mobil = repo.insert_project("Mobil Uygulama")
-        repo.insert_member(mobil, mehmet)
-        repo.insert_task(mobil, "Ekran akışlarını çıkar", "Orta", 5, mehmet)
-
-        print("Örnek veriler eklendi.")
+        if demo_data.is_empty():
+            demo_data.seed()
+            print("Örnek veriler eklendi.")
+        else:
+            print("Veritabanında zaten veri var; örnek veri eklenmedi. Sıfırlamak için: python seed.py --reset")
 
 
 if __name__ == "__main__":
-    seed()
+    main()
