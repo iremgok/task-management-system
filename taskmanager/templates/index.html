@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Görev Panosu</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">▦</span>
+      <div>
+        <h1>Görev Panosu</h1>
+        <p class="subtitle">Proje ve görev yönetim sistemi</p>
+      </div>
+    </div>
+    <div class="current-project" id="currentProjectLabel">Proje seçilmedi</div>
+  </header>
+
+  <div class="layout">
+    <!-- ============ Kenar çubuğu ============ -->
+    <aside class="sidebar">
+      <section class="panel panel-violet">
+        <h2>Projeler</h2>
+        <form id="projectForm" class="inline-form" novalidate>
+          <input id="projectName" type="text" placeholder="Yeni proje adı" maxlength="200" autocomplete="off" aria-label="Proje adı">
+          <button type="submit" class="btn btn-primary">Ekle</button>
+        </form>
+        <ul id="projectList" class="item-list"></ul>
+      </section>
+
+      <section class="panel panel-teal">
+        <h2>Kişiler</h2>
+        <form id="personForm" class="stack-form" novalidate>
+          <input id="personName" type="text" placeholder="Ad Soyad" maxlength="200" autocomplete="off" aria-label="Ad Soyad">
+          <input id="personEmail" type="email" placeholder="ornek@eposta.com" maxlength="300" autocomplete="off" aria-label="E-posta">
+          <button type="submit" class="btn btn-teal">Kişi Kaydet</button>
+        </form>
+        <ul id="peopleList" class="item-list people"></ul>
+      </section>
+
+      <section class="panel panel-pink">
+        <h2>Proje Üyeleri</h2>
+        <form id="memberForm" class="inline-form" novalidate>
+          <select id="memberSelect" aria-label="Üye eklenecek kişi"></select>
+          <button type="submit" class="btn btn-pink">Ekle</button>
+        </form>
+        <ul id="memberList" class="item-list people"></ul>
+      </section>
+    </aside>
+
+    <!-- ============ Ana alan ============ -->
+    <main class="main">
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">📋</div>
+        <h2>Başlamak için bir proje seçin veya oluşturun</h2>
+        <p>Soldaki panelden proje ekleyin, kişileri kaydedip projeye üye yapın, ardından görev oluşturun.</p>
+      </div>
+
+      <div id="projectView" hidden>
+        <section class="metrics" aria-label="Açık iş yükü">
+          <div class="metrics-head">
+            <h2>Açık İş Yükü</h2>
+            <span class="hint">Yapılacak + Devam Ediyor görevlerin puan toplamı</span>
+          </div>
+          <div id="workloadGrid" class="workload-grid"></div>
+        </section>
+
+        <section class="panel task-form-panel">
+          <h2>Yeni Görev</h2>
+          <form id="taskForm" class="task-form" novalidate>
+            <label class="field field-title">
+              <span>Başlık</span>
+              <input id="taskTitle" type="text" placeholder="Görev başlığı (1–150 karakter)" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Önem</span>
+              <select id="taskPriority">
+                <option>Düşük</option>
+                <option selected>Orta</option>
+                <option>Yüksek</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Puan</span>
+              <select id="taskEffort">
+                <option>1</option><option>2</option><option selected>3</option>
+                <option>5</option><option>8</option><option>13</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Atanan kişi</span>
+              <select id="taskAssignee"></select>
+            </label>
+            <button type="submit" class="btn btn-primary btn-lg">Görev Oluştur</button>
+          </form>
+          <p id="titleCounter" class="counter">0 / 150</p>
+        </section>
+
+        <section class="board" id="board" aria-label="Kanban panosu"></section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
