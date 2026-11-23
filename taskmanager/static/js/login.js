@@ -2,6 +2,7 @@
 import { Api } from "./api.js";
 import { h, hydrateIcons, icon } from "./dom.js";
 import { createFormErrors, passwordInput } from "./forms.js";
+import { applyLanguage, applyTheme } from "./i18n.js";
 import { runAction, toast } from "./ui.js";
 import { validatePerson } from "./validation.js";
 
@@ -13,6 +14,26 @@ const regPassword2 = passwordInput({ id: "regPassword2", autocomplete: "new-pass
 $("loginPasswordSlot").replaceWith(loginPassword.el);
 $("regPasswordSlot").replaceWith(regPassword.el);
 $("regPassword2Slot").replaceWith(regPassword2.el);
+
+// Hesabımdaki tema/dil tercihi giriş ekranında da kullanılır (son kullanılan cihaz tercihi).
+try {
+  applyTheme(localStorage.getItem("taskmanager.theme") || "light");
+  applyLanguage(localStorage.getItem("taskmanager.language") || "tr");
+} catch { /* yok say */ }
+
+// Şifre gücü göstergesi (eğlenceli geri bildirim; asıl kural sunucuda)
+const PW_LEVELS = ["Çok zayıf", "Zayıf", "İdare eder", "Güçlü", "Harika 💪"];
+regPassword.input.addEventListener("input", () => {
+  const v = regPassword.input.value;
+  let score = 0;
+  if (v.length >= 8) score += 1;
+  if (/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(v) && /\d/.test(v)) score += 1;
+  if (/[A-ZÇĞİÖŞÜ]/.test(v) && /[a-zçğıöşü]/.test(v)) score += 1;
+  if (v.length >= 12 || /[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]/.test(v)) score += 1;
+  const meter = $("pwMeter");
+  meter.dataset.score = v ? String(score) : "";
+  $("pwHint").textContent = v ? `Şifre gücü: ${PW_LEVELS[score]}` : "En az 8 karakter; en az bir harf ve bir rakam.";
+});
 
 const loginErrors = createFormErrors($("loginForm"));
 const registerErrors = createFormErrors($("registerForm"));

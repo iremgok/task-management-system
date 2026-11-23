@@ -104,6 +104,12 @@ def delete_avatar():
     return jsonify(services.remove_avatar(g.user))
 
 
+@api.put("/me/preferences")
+def update_preferences():
+    """Dil (tr/en) ve tema (light/dark)."""
+    return jsonify(services.set_preferences(g.user, _body()))
+
+
 @api.post("/me/delete")
 def delete_me():
     """Hesabı Sil: pasif silme (şifre + onay metni). Oturum kapatılır."""
@@ -149,7 +155,7 @@ def update_column(column_id):
 
 @api.delete("/columns/<int:column_id>")
 def delete_column(column_id):
-    return jsonify(services.delete_column(column_id, g.user))
+    return jsonify(services.delete_column(column_id, g.user, {"target_column_id": request.args.get("target")}))
 
 
 @api.put("/columns/<int:column_id>/collapsed")
@@ -181,6 +187,12 @@ def list_people():
 @api.post("/people/<int:person_id>/deactivate")
 def deactivate_person(person_id):
     return jsonify(services.deactivate_person(person_id, g.user))
+
+
+@api.post("/people/deactivate")
+def deactivate_people():
+    """Toplu pasif silme (yönetici)."""
+    return jsonify(services.deactivate_people(_body(), g.user))
 
 
 @api.post("/people/<int:person_id>/activate")
@@ -314,6 +326,37 @@ def move_note(note_id):
 @api.delete("/notes/<int:note_id>")
 def delete_note(note_id):
     return jsonify(services.delete_note(note_id, g.user))
+
+
+# -------------------------------------------------------------- note pages
+@api.get("/note-pages")
+def list_note_pages():
+    return jsonify(services.list_note_pages(g.user))
+
+
+@api.post("/note-pages")
+def create_note_page():
+    return jsonify(services.create_note_page(_body(), g.user)), 201
+
+
+@api.get("/note-pages/default")
+def default_note_page():
+    return jsonify(services.default_note_page(g.user))
+
+
+@api.get("/note-pages/<int:page_id>")
+def get_note_page(page_id):
+    return jsonify(services.get_note_page(page_id, g.user))
+
+
+@api.put("/note-pages/<int:page_id>")
+def update_note_page(page_id):
+    return jsonify(services.update_note_page(page_id, _body(), g.user))
+
+
+@api.delete("/note-pages/<int:page_id>")
+def delete_note_page(page_id):
+    return jsonify(services.delete_note_page(page_id, g.user))
 
 
 # ------------------------------------------------------------------ events

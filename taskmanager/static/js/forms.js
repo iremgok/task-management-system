@@ -1,7 +1,7 @@
 // Formlar: proje, kullanıcı (kişi) ve görev formları (oluşturma + düzenleme), alan/hata bileşenleri.
 import { Api } from "./api.js";
-import { EFFORT_POINTS, LEAD, LIMITS, PRIORITIES, PRIORITY_KEY, PROJECT_TYPES, STATUSES, STATUS_META, TAGS } from "./constants.js";
-import { h, icon, sortByName, uid } from "./dom.js";
+import { EFFORT_POINTS, LEAD, LIMITS, PRIORITIES, PRIORITY_KEY, PROJECT_TYPES, STATUSES, STATUS_META, TAGS, tagLabel } from "./constants.js";
+import { avatar, h, icon, sortByName, uid } from "./dom.js";
 import { createMultiSelect, createSelect, openModal, runAction, toast } from "./ui.js";
 import { validatePerson, validateProjectName, validateTask } from "./validation.js";
 
@@ -131,7 +131,7 @@ export function openProjectModal({ project = null, people = [], me = null, onSav
       h("p", { class: "muted-text" }, "Proje listelerden kaldırılır; görevleri, üyeleri ve mesajları silinmez ve geri alınabilir."),
     ),
     h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "archiveProjectBtn",
-      onclick: () => onArchive(project, modal) }, icon("archive", 15), "Pasif sil"),
+      onclick: () => onArchive(project, modal) }, icon("trash", 15), "Projeyi Sil"),
   ) : null;
 
   const submit = h("button", { type: "submit", form: formId, class: "btn btn-primary" }, project ? "Kaydet" : "Proje oluştur");
@@ -178,7 +178,7 @@ const SYSTEM_ROLE_OPTIONS = [
   { value: "admin", label: "Yönetici", icon: "shield" },
 ];
 
-export function openPersonModal({ person = null, project = null, currentUserId = null, onSaved } = {}) {
+export function openPersonModal({ person = null, project = null, currentUserId = null, onSaved, onDelete } = {}) {
   const formId = uid("person-form");
   const name = h("input", { id: `${formId}-name`, class: "input", type: "text", autocomplete: "off", placeholder: "Örn. Ayşe Yılmaz", value: person?.name ?? "" });
   const email = h("input", { id: `${formId}-email`, class: "input", type: "email", autocomplete: "off", placeholder: "ornek@sirket.com", value: person?.email ?? "" });
@@ -206,7 +206,13 @@ export function openPersonModal({ person = null, project = null, currentUserId =
     description: person ? person.email : "Sisteme giriş yapabilecek yeni bir kullanıcı hesabı oluşturun.",
     size: "sm",
     body: form,
-    footer: [cancelButton(() => modal), submit],
+    footer: [
+      person && onDelete && person.id !== currentUserId && person.is_active
+        ? h("button", { type: "button", class: "btn btn-ghost btn-danger-text", id: "deletePersonBtn", onclick: () => onDelete(person, modal) }, icon("trash", 15), "Kişiyi Sil")
+        : null,
+      person && onDelete ? h("span", { class: "spacer" }) : null,
+      cancelButton(() => modal), submit,
+    ].filter(Boolean),
   });
 
   form.addEventListener("submit", async (e) => {
@@ -258,7 +264,7 @@ function createTagPicker(value) {
     type: "button", role: "radio", class: `tag-option tag-${tag.toLowerCase()}`, "data-tag": tag,
     "aria-checked": String(tag === current), tabindex: tag === current ? "0" : "-1",
     onclick: () => set(tag),
-  }, tag));
+  }, tagLabel(tag)));
   wrap.append(...buttons);
   wrap.addEventListener("keydown", (e) => {
     if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
@@ -327,6 +333,13 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
     ? createSelect({ id: `${id}-status`, options: STATUSES.map((s) => ({ value: s, label: s, dot: `dot-status-${STATUS_META[s].key}` })), value: task.status, ariaLabel: "Durum" })
     : null;
   const tag = createTagPicker(task?.tag ?? "FEATURE");
+  const customTag = h("input", { id: `${id}-custom-tag`, class: "input input-sm custom-tag-input", type: "text", autocomplete: "off",
+    maxlength: "40", placeholder: "Etiket adı yazın (en fazla 30 karakter)", value: task?.custom_tag ?? "", "aria-label": "Diğer etiket adı" });
+  const customTagWrap = h("div", { class: "custom-tag field", "data-field": "custom_tag" }, customTag, h("div", { class: "field-error", role: "alert" }));
+  const syncCustomTag = () => { customTagWrap.hidden = tag.value !== "OTHER"; };
+  tag.el.addEventListener("change", () => { syncCustomTag(); if (tag.value === "OTHER") customTag.focus(); });
+  syncCustomTag();
+  const subtaskBuilder = task ? null : createSubtaskBuilder(() => effort.value);
   const counter = h("span", { class: "char-counter" });
 
   const grid = h("div", { class: "form-grid" },
@@ -339,7 +352,9 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
     field({ label: "Önem derecesi", control: priority.el, forId: priority.trigger.id, name: "priority" }),
     field({ label: "İş yükü puanı", control: effort.el, name: "effort_points", required: true, span: 2 }),
     status ? field({ label: "Durum", control: status.el, forId: status.trigger.id, name: "status", span: 2 }) : null,
-    field({ label: "Görev etiketi", control: tag.el, name: "tag", span: status ? 4 : 2 }),
+    field({ label: "Görev etiketi", control: h("div", { class: "tag-field" }, tag.el, customTagWrap), name: "tag", span: status ? 4 : 2 }),
+
+    subtaskBuilder ? field({ label: "Alt görevler", control: subtaskBuilder.el, name: "subtasks", span: 4 }) : null,
   );
   const form = h("form", { id, class: "task-form", novalidate: true }, grid);
   const errors = createFormErrors(form);
@@ -367,7 +382,9 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
       effort_points: Number(effort.value),
       priority: priority.value,
       tag: tag.value,
+      custom_tag: tag.value === "OTHER" ? customTag.value.trim() : null,
       ...(status ? { status: status.value } : {}),
+      ...(subtaskBuilder ? { subtasks: subtaskBuilder.values() } : {}),
     };
   }
 
@@ -376,7 +393,15 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
     errors,
     getData,
     validate(currentToday = today) {
-      return errors.showAll(validateTask(getData(), { today: currentToday, originalDue: task?.due_date ?? null }));
+      const data = getData();
+      const errs = validateTask(data, { today: currentToday, originalDue: task?.due_date ?? null });
+      if (data.tag === "OTHER") {
+        if (!data.custom_tag) errs.custom_tag = "Diğer etiketi için bir ad yazın.";
+        else if (data.custom_tag.length > 30) errs.custom_tag = "Etiket adı en fazla 30 karakter olabilir.";
+      }
+      const subError = subtaskBuilder?.validate(data.effort_points);
+      if (subError) errs.subtasks = subError;
+      return errors.showAll(errs);
     },
     reset() {
       form.reset();
@@ -389,10 +414,13 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
       effort.set(3);
       priority.setValue("Orta");
       tag.set("FEATURE");
+      customTag.value = "";
+      subtaskBuilder?.reset();
       errors.clear();
       updateCounter();
     },
     setMembers(next, nextDefaultLead = suggestedLead) {
+      subtaskBuilder?.setMembers(next);
       const keepLead = lead.value;
       assignee.setOptions(memberOptions(next));
       lead.setOptions(leadOptions(next));
@@ -409,7 +437,48 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
  * Alt görevler: ekle, tamamlandı işaretle, sil. Değişiklikler anında kaydedilir.
  * @param onChange() alt görev sayısı/ilerlemesi değişince (panoyu tazelemek için)
  */
-export function createSubtaskPanel(task, { onChange } = {}) {
+function subtaskPointOptions(parentPoints) {
+  return EFFORT_POINTS.filter((p) => p === 0 || p < parentPoints).map((p) => ({ value: p, label: p === 0 ? "0 puan" : `${p} puan` }));
+}
+
+/** Yeni görev formunda alt görev listesi (görevle birlikte kaydedilir). */
+function createSubtaskBuilder(getParentPoints) {
+  let members = [];
+  let rows = [];
+  const list = h("div", { class: "subtask-builder-list" });
+  const input = h("input", { class: "input input-sm", type: "text", placeholder: "Alt görev başlığı yazıp Enter'a basın", "aria-label": "Alt görev başlığı", maxlength: "170" });
+  const add = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, icon("plus", 15), "Alt görev ekle");
+  const addRow = () => {
+    const title = input.value.trim();
+    if (!title) { input.focus(); return; }
+    const assignee = createSelect({ size: "sm", ariaLabel: "Alt görev sorumlusu", options: memberOptions(members) });
+    const points = createSelect({ size: "sm", ariaLabel: "Alt görev puanı", value: 0, options: subtaskPointOptions(getParentPoints()) });
+    const row = { title, assignee, points };
+    row.el = h("div", { class: "subtask-builder-row" },
+      icon("check-square", 15), h("span", { class: "subtask-title" }, title), assignee.el, points.el,
+      h("button", { type: "button", class: "btn btn-ghost btn-xs", "aria-label": `${title} alt görevini kaldır`,
+        onclick: () => { rows = rows.filter((r) => r !== row); row.el.remove(); } }, icon("x", 14)));
+    rows.push(row);
+    list.append(row.el);
+    input.value = "";
+    input.focus();
+  };
+  add.addEventListener("click", addRow);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addRow(); } });
+  return {
+    el: h("div", { class: "subtask-builder" }, list, h("div", { class: "subtask-add" }, input, add)),
+    values: () => rows.map((r) => ({ title: r.title, assigned_person_id: r.assignee.value ? Number(r.assignee.value) : null, effort_points: Number(r.points.value) || 0 })),
+    validate(parent) {
+      if (rows.some((r) => r.title.length > LIMITS.subtaskTitle)) return `Alt görev başlığı en fazla ${LIMITS.subtaskTitle} karakter olabilir.`;
+      if (rows.some((r) => Number(r.points.value) && Number(r.points.value) >= parent)) return `Alt görev puanı ana görev puanından (${parent}) düşük olmalıdır.`;
+      return null;
+    },
+    setMembers(next) { members = next; rows.forEach((r) => r.assignee.setOptions(memberOptions(next))); },
+    reset() { rows = []; list.replaceChildren(); input.value = ""; },
+  };
+}
+
+export function createSubtaskPanel(task, { members = [], onChange } = {}) {
   let items = [];
   const list = h("ul", { class: "subtask-list" });
   const progressBar = h("span", { style: "width:0%" });
@@ -423,12 +492,25 @@ export function createSubtaskPanel(task, { onChange } = {}) {
     const pct = items.length ? Math.round((done / items.length) * 100) : 0;
     progressBar.style.width = `${pct}%`;
     progressText.textContent = items.length ? `${done}/${items.length} tamamlandı · %${pct}` : "Henüz alt görev yok";
-    list.replaceChildren(...items.map((s) => h("li", { class: `subtask${s.is_done ? " is-done" : ""}`, "data-id": s.id },
-      h("label", { class: "checkbox" },
-        h("input", { type: "checkbox", checked: Boolean(s.is_done), onchange: (e) => toggle(s, e.target.checked) }),
-        h("span", { class: "subtask-title" }, s.title)),
-      h("button", { type: "button", class: "btn btn-ghost btn-xs", "aria-label": `${s.title} alt görevini sil`, onclick: () => remove(s) }, icon("x", 14)),
-    )));
+    list.replaceChildren(...items.map((s) => {
+      const assignee = createSelect({ size: "sm", ariaLabel: `${s.title} sorumlusu`, value: s.assigned_person_id ?? "",
+        options: memberOptions(members), onChange: (v) => patch(s, { assigned_person_id: v ? Number(v) : null }) });
+      const points = createSelect({ size: "sm", ariaLabel: `${s.title} puanı`, value: s.effort_points ?? 0,
+        options: subtaskPointOptions(task.effort_points), onChange: (v) => patch(s, { effort_points: Number(v) }) });
+      return h("li", { class: `subtask${s.is_done ? " is-done" : ""}`, "data-id": s.id },
+        h("label", { class: "checkbox" },
+          h("input", { type: "checkbox", checked: Boolean(s.is_done), onchange: (e) => toggle(s, e.target.checked) }),
+          h("span", { class: "subtask-title" }, s.title)),
+        h("div", { class: "subtask-meta" }, assignee.el, points.el),
+        h("button", { type: "button", class: "btn btn-ghost btn-xs", "aria-label": `${s.title} alt görevini sil`, onclick: () => remove(s) }, icon("x", 14)),
+      );
+    }));
+  }
+  async function patch(s, data) {
+    const r = await runAction(() => Api.subtasks.update(s.id, data), { success: "Alt görev güncellendi." });
+    if (r.ok) Object.assign(s, r.data);
+    render();
+    onChange?.();
   }
   async function load() {
     try { items = await Api.subtasks.list(task.id); render(); } catch (err) { toast(err.message, "error"); }
@@ -472,7 +554,7 @@ export function openTaskModal({ task, members, today, onSaved, onDelete, onSubta
     title: `#${task.task_number} · Görevi düzenle`,
     description: task.title,
     size: "lg",
-    body: h("div", { class: "task-modal-body" }, tf.form, createSubtaskPanel(task, { onChange: onSubtasksChange })),
+    body: h("div", { class: "task-modal-body" }, tf.form, createSubtaskPanel(task, { members, onChange: onSubtasksChange })),
     footer: [remove, h("span", { class: "spacer" }), cancelButton(() => modal), save],
     initialFocus: tf.form.querySelector("input"),
   });

@@ -10,6 +10,7 @@
 import { Api } from "./api.js";
 import { createBoard } from "./board.js";
 import { mountCalendar } from "./calendar.js";
+import { applyLanguage, applyTheme, t } from "./i18n.js";
 import { COLUMN_COLORS, DELETE_CONFIRM_TEXT, LEAD, LIMITS, MEMBER, STATUSES, STATUS_META, TAGS } from "./constants.js";
 import { avatar, colorFor, debounce, formatDate, formatDateTime, h, hydrateIcons, icon, initials, logoMark, sortByName, storage, todayISO, trLower } from "./dom.js";
 import { createFormErrors, createTaskForm, field, openPersonModal, openProjectModal, openTaskModal, passwordInput } from "./forms.js";
@@ -32,6 +33,7 @@ const state = {
   filters: { q: "", assignee: "all", tag: "all" },
   flashTaskId: null,
   unread: 0,
+  notePages: [],
 };
 
 const isMobile = () => window.matchMedia("(max-width: 960px)").matches;
@@ -59,6 +61,8 @@ function parseRoute() {
   if (m) return { view: "board", id: Number(m[1]) };
   const dm = hash.match(/^#\/messages(?:\/(\d+))?$/);
   if (dm) return { view: "messages", id: dm[1] ? Number(dm[1]) : null };
+  const np = hash.match(/^#\/notes\/(\d+)$/);
+  if (np) return { view: "notes", page: Number(np[1]) };
   const simple = hash.replace(/^#\//, "");
   if (["account", "notes", "calendar", "people"].includes(simple)) return { view: simple };
   return { view: "projects" };
@@ -89,7 +93,7 @@ async function route() {
     showView(r.view);
     if (r.view === "account") renderAccount();
     else if (r.view === "projects") renderProjectCards();
-    else if (r.view === "notes") (modules.notes ||= mountNotes($("notesRoot"))).load();
+    else if (r.view === "notes") (modules.notes ||= mountNotes($("notesRoot"), notesCtx)).load(r.page ?? null);
     else if (r.view === "calendar") (modules.calendar ||= mountCalendar($("calendarRoot"), calendarCtx)).load();
     else if (r.view === "people") (modules.people ||= mountPeople($("peopleRoot"), peopleCtx)).load();
     else if (r.view === "messages") (modules.messages ||= mountMessages($("messagesRoot"), messagesCtx)).open(r.id);
@@ -100,7 +104,7 @@ async function route() {
 function showView(view) {
   state.view = view;
   for (const [key, v] of Object.entries(VIEWS)) $(v.id).hidden = key !== view;
-  const title = view === "board" ? currentProject()?.name || "Proje" : VIEWS[view].title;
+  const title = view === "board" ? currentProject()?.name || "Proje" : t(VIEWS[view].title);
   $("mobileTitle").textContent = title;
   document.title = `${title} · TaskFlow`;
   window.scrollTo(0, 0);
@@ -134,6 +138,27 @@ async function loadBoard() {
   if (id !== state.currentProjectId) return; // bu sırada başka projeye geçildiyse
   state.board = data;
   renderProjectView();
+}
+
+async function loadNotePages() {
+  try {
+    state.notePages = await Api.notePages.list();
+  } catch { state.notePages = []; }
+  renderSidebar();
+}
+
+async function newNotePage() {
+  const r = await runAction(() => Api.notePages.create({ title: "Yeni not" }), { success: "Yeni not sayfası oluşturuldu." });
+  if (!r.ok) return;
+  setNavOpen("notes", true);
+  await loadNotePages();
+  navigate(`#/notes/${r.data.id}`);
+}
+
+const navOpen = (key) => storage.get(`nav.${key}`) !== "0";
+function setNavOpen(key, open) {
+  storage.set(`nav.${key}`, open ? "1" : "0");
+  renderSidebar();
 }
 
 async function loadUnread() {
@@ -208,13 +233,38 @@ function navItem({ label, iconName, iconEl, href, onClick, active, count, id, ba
     : h("button", { ...attrs, type: "button", onclick: onClick }, content);
 }
 
+function navToggle(key, label) {
+  const open = navOpen(key);
+  return h("button", {
+    type: "button", class: `nav-chevron${open ? " is-open" : ""}`, id: `navToggle-${key}`, "aria-expanded": String(open),
+    "aria-label": open ? `${label} listesini gizle` : `${label} listesini göster`,
+    onclick: (e) => { e.preventDefault(); e.stopPropagation(); setNavOpen(key, !open); },
+  }, icon("chevron-right", 14));
+}
+
 function renderSidebar() {
+  const route = parseRoute();
+  const notesOpen = navOpen("notes");
+  const notesRow = h("li", { class: "nav-group" },
+    h("div", { class: "nav-row" },
+      navToggle("notes", "Not sayfaları"),
+      navItem({ label: "Notlar", iconName: "sticky-note", href: "#/notes", active: state.view === "notes" && !route.page, id: "navNotes" }),
+      h("button", { type: "button", class: "btn btn-ghost btn-xs nav-add", id: "newNotePageBtn", "aria-label": "Yeni not sayfası",
+        "data-tooltip": "Yeni not sayfası", "data-tooltip-placement": "right", onclick: newNotePage }, icon("plus", 15))),
+    notesOpen && state.notePages.length ? h("ul", { class: "nav-sublist", id: "notePagesNav" }, state.notePages.map((p) => h("li", {},
+      h("a", { class: `nav-subitem${route.page === p.id ? " is-active" : ""}`, href: `#/notes/${p.id}`, "data-id": p.id,
+        "data-tooltip": p.title, "data-tooltip-placement": "right", "data-tooltip-collapsed-only": true },
+      icon("note", 15), h("span", { class: "nav-label" }, p.title))))) : null,
+  );
   $("primaryNav").replaceChildren(
     h("li", {}, navItem({ label: "Üzerimdeki Projeler", iconName: "grid", href: "#/projects", active: state.view === "projects", count: state.projects.length, id: "navProjects" })),
-    h("li", {}, navItem({ label: "Notlar", iconName: "sticky-note", href: "#/notes", active: state.view === "notes", id: "navNotes" })),
+    notesRow,
     h("li", {}, navItem({ label: "Takvim", iconName: "calendar", href: "#/calendar", active: state.view === "calendar", id: "navCalendar" })),
   );
+  const projectsOpen = navOpen("projects");
+  $("projectsToggleSlot").replaceChildren(navToggle("projects", "Projelerim"));
   const list = $("projectNav");
+  list.hidden = !projectsOpen;
   if (!state.projects.length) {
     list.replaceChildren(h("li", { class: "nav-empty" }, "Henüz proje yok"));
   } else {
@@ -444,6 +494,7 @@ function renderPageHead() {
   $("projectDesc").hidden = !project.description;
   $("projectRole").textContent = project.is_leader ? "Proje Lideri" : project.my_role;
   $("projectRole").className = `role-pill${project.my_role === LEAD ? " is-lead" : ""}`;
+  $("toggleMemberAdd").hidden = !project.can_manage;
   $("editProjectBtn").hidden = !project.can_manage;
   $("mobileTitle").textContent = project.name;
   document.title = `${project.name} · TaskFlow`;
@@ -540,15 +591,15 @@ function renderMembers() {
     list.replaceChildren(h("p", { class: "muted-text" }, "Bu projenin henüz üyesi yok."));
     return;
   }
+  // Yalnızca profil fotoğrafları; ad tooltip'te, ayrıntılar tıklayınca.
   list.replaceChildren(...members.map((m) => {
     const isLeader = state.board.project.leader_id === m.id;
     const trigger = h("button", {
-      type: "button", class: `member-chip member-trigger${m.project_role === LEAD ? " is-lead" : ""}`, "data-id": m.id,
-      "aria-label": `${m.name} — ayrıntılar`, "aria-haspopup": "dialog",
+      type: "button", class: `member-avatar member-trigger${m.project_role === LEAD ? " is-lead" : ""}${isLeader ? " is-leader" : ""}`, "data-id": m.id,
+      "aria-label": `${m.name}${isLeader ? " (Proje Lideri)" : ""} — ayrıntılar`, "aria-haspopup": "dialog", "data-tooltip": m.name,
     },
-      avatar(m, "xs"),
-      h("span", { class: "member-name" }, m.name),
-      isLeader ? h("span", { class: "member-lead", title: "Proje Lideri" }, icon("star", 12)) : null,
+      avatar(m, "md", { title: "" }),
+      isLeader ? h("span", { class: "member-lead", "aria-hidden": "true" }, icon("star", 10)) : null,
     );
     attachPopover(trigger, () => memberPopover(m), { hover: false });
     return trigger;
@@ -700,9 +751,9 @@ async function toggleColumn(col) {
 function openColumnMenu(col, anchor) {
   openMenu(anchor, [
     { heading: col.name },
-    { label: "Adı ve rengi düzenle", icon: "palette", onSelect: () => openColumnModal(col) },
-    col.is_default ? null : { divider: true },
-    col.is_default ? null : { label: "Sütunu sil", icon: "trash", danger: true, onSelect: () => deleteColumn(col) },
+    { label: "Adı ve Rengi Düzenle", icon: "palette", onSelect: () => openColumnModal(col) },
+    state.board.columns.length > 1 ? { divider: true } : null,
+    state.board.columns.length > 1 ? { label: "Sütunu Sil", icon: "trash", danger: true, onSelect: () => deleteColumn(col) } : null,
   ]);
 }
 
@@ -736,17 +787,30 @@ function openColumnModal(col) {
 
 async function deleteColumn(col) {
   const count = state.board.tasks.filter((t) => t.column_id === col.id).length;
-  const target = state.board.columns.find((c) => c.is_default && c.status === col.status);
-  const { confirmed } = await confirmDialog({
-    title: "Sütunu sil",
-    message: `"${col.name}" sütunu silinecek.`,
-    details: [count ? `İçindeki ${count} görev "${target?.name}" sütununa taşınacak.` : "Sütunda görev yok.", "Görevler silinmez."],
-    confirmLabel: "Sütunu sil",
-    danger: true,
-    onConfirm: () => Api.columns.remove(col.id),
-    success: `"${col.name}" silindi.`,
+  const others = state.board.columns.filter((c) => c.id !== col.id);
+  const preferred = others.find((c) => c.status === col.status) || others[0];
+  if (!count) {
+    const { confirmed } = await confirmDialog({
+      title: "Sütunu Sil", message: `"${col.name}" sütunu silinecek.`, details: ["Sütunda görev yok."],
+      confirmLabel: "Sütunu Sil", danger: true, onConfirm: () => Api.columns.remove(col.id), success: `"${col.name}" silindi.`,
+    });
+    if (confirmed) await refresh({ projects: false });
+    return;
+  }
+  const target = createSelect({ id: "deleteColumnTarget", ariaLabel: "Görevlerin taşınacağı sütun", value: preferred.id,
+    options: others.map((c) => ({ value: c.id, label: `${c.name} (${c.status})`, dot: `dot-status-${STATUS_META[c.status].key}` })) });
+  const ok = h("button", { type: "button", class: "btn btn-danger", id: "confirmDeleteColumn" }, "Sütunu Sil");
+  const modal = openModal({
+    title: "Sütunu Sil", size: "sm",
+    body: h("div", { class: "form-stack" },
+      h("p", { class: "confirm-text" }, `"${col.name}" sütunu silinecek. İçindeki ${count} görev seçtiğiniz sütuna taşınır ve o sütunun durumunu alır.`),
+      field({ label: "Görevlerin taşınacağı sütun", control: target.el, forId: target.trigger.id, name: "target" })),
+    footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), ok],
   });
-  if (confirmed) await refresh({ projects: false });
+  ok.addEventListener("click", async () => {
+    const r = await runAction(() => Api.columns.remove(col.id, Number(target.value)), { button: ok, success: `"${col.name}" silindi.` });
+    if (r.ok) { modal.close(); await refresh({ projects: false }); }
+  });
 }
 
 function openTaskMenu(task, anchor) {
@@ -944,6 +1008,7 @@ function renderAccount() {
       h("div", { class: "seg-tabs", role: "tablist", "aria-label": "Hesap ayarları" }, tabButtons),
       panels,
     ),
+    preferencesPanel(),
     h("section", { class: "panel" },
       h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("shield", 17), h("h2", {}, "Oturum ve hesap"))),
       h("div", { class: "panel-body account-actions" },
@@ -958,6 +1023,34 @@ function renderAccount() {
       ),
     ),
   );
+}
+
+/** Hesabım: Tema (Açık / Koyu) ve Dil (Türkçe / İngilizce) anahtarları; tercih hesaba kaydedilir. */
+function preferencesPanel() {
+  const me = state.me;
+  const seg = (name, options, value, onPick) => h("div", { class: "seg-tabs", role: "radiogroup", "aria-label": name, id: `pref-${name}` },
+    options.map((o) => h("button", {
+      type: "button", role: "radio", class: "seg-tab", "data-value": o.value, "aria-checked": String(o.value === value),
+      "aria-pressed": String(o.value === value), onclick: () => onPick(o.value),
+    }, icon(o.icon, 15), o.label)));
+  const save = async (data) => {
+    const r = await runAction(() => Api.me.preferences(data), { success: "Tercihleriniz kaydedildi." });
+    if (!r.ok) return;
+    state.me = { ...state.me, ...r.data };
+    applyTheme(state.me.theme);
+    applyLanguage(state.me.language);
+    renderAccount();
+  };
+  return h("section", { class: "panel" },
+    h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("palette", 17), h("h2", {}, "Görünüm ve dil"))),
+    h("div", { class: "panel-body pref-grid" },
+      h("div", { class: "pref-row" }, h("strong", {}, "Tema"),
+        seg("theme", [{ value: "light", label: "Açık", icon: "sun" }, { value: "dark", label: "Koyu", icon: "moon" }], me.theme || "light",
+          (v) => save({ theme: v }))),
+      h("div", { class: "pref-row" }, h("strong", {}, "Dil"),
+        seg("language", [{ value: "tr", label: "Türkçe", icon: "globe" }, { value: "en", label: "English", icon: "globe" }], me.language || "tr",
+          (v) => save({ language: v }))),
+    ));
 }
 
 async function afterProfileChange() {
@@ -1164,14 +1257,20 @@ const peopleCtx = {
   isAdmin,
   people: () => state.people,
   reloadPeople: () => refresh({ people: true, board: false }),
-  editPerson: (p) => openPersonEditor(p),
+  editPerson: (p, opts) => openPersonEditor(p, opts),
   message: startDirectMessage,
 };
+const notesCtx = {
+  pages: () => state.notePages,
+  reloadPages: loadNotePages,
+  navigate,
+};
 
-function openPersonEditor(person) {
+function openPersonEditor(person, { onDelete } = {}) {
   openPersonModal({
     person,
     currentUserId: state.me.id,
+    onDelete,
     onSaved: async () => {
       await refresh({ people: true, me: person?.id === state.me.id, board: false });
       modules.people?.load();
@@ -1266,7 +1365,9 @@ async function archiveProject(project, modal) {
 async function init() {
   wire();
   try {
-    await Promise.all([loadMe(), loadProjects(), loadPeople()]);
+    await Promise.all([loadMe(), loadProjects(), loadPeople(), loadNotePages()]);
+    applyTheme(state.me.theme);
+    applyLanguage(state.me.language);
     $("loadingState").hidden = true;
     if (!window.location.hash) window.history.replaceState(null, "", "#/projects");
     await route();

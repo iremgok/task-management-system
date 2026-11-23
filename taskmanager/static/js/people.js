@@ -1,11 +1,14 @@
-// Kişiler sayfası: A–Z kişi listesi (proje sayısı, açık görev, toplam puan), yönetici işlemleri
-// (ekle, düzenle, pasif sil / aktif et) ve etkileşimli Performans Analizi grafiği (SVG).
+// Kişiler sayfası: üstte iki sekme — "Kişiler" ve "Performans Analizi" (seçilen gösterilir).
 //
-// Grafik: kişi başına yatay çubuk, tek ölçü seçilir (tek eksen kuralı): tamamlanan görev, kazanılan
-// puan veya gecikme oranı. Üzerine gelince tüm ölçüler tooltip'te; erişilebilirlik için tablo görünümü.
+// * Kişiler: A–Z liste (proje sayısı, açık görev, toplam puan); Tümü / Aktif / Pasif filtresi (yönetici).
+//   Satırlarda işlem ikonu yoktur. Yönetici üstteki "Düzenle" ile düzenleme moduna geçer: kişiye tıklayınca
+//   düzenleme penceresi açılır (en altta "Kişiyi Sil" = pasif silme); kutular işaretlenerek toplu silinir.
+//   Mesajlaşma Mesajlarım ekranından yapılır.
+// * Performans Analizi: kişi başına yatay çubuk, tek ölçü seçilir (tek eksen kuralı): tamamlanan görev,
+//   kazanılan puan veya gecikme oranı. Üzerine gelince tüm ölçüler tooltip'te; tablo görünümü de var.
 import { Api } from "./api.js";
 import { avatar, collator, h, icon, storage, trLower } from "./dom.js";
-import { confirmDialog, runAction, toast } from "./ui.js";
+import { confirmDialog, createSelect, runAction, toast } from "./ui.js";
 
 const METRICS = [
   { key: "done_count", label: "Tamamlanan görev", unit: "görev", format: (v) => String(v) },
@@ -16,17 +19,25 @@ const METRICS = [
 export function mountPeople(root, ctx) {
   let people = [];
   let perf = null;
-  let showInactive = false;
+  let filter = "active"; // all | active | inactive
   let query = "";
   let metric = storage.get("perfMetric") || "done_count";
   let perfView = "chart";
+  let section = storage.get("peopleSection") === "performance" ? "performance" : "people";
+  let editing = false;
+  const selected = new Set();
 
   const search = h("input", { class: "input input-sm", type: "search", placeholder: "İsim, e-posta veya telefon ara…", "aria-label": "Kişi ara", id: "peopleSearch" });
   search.addEventListener("input", () => { query = trLower(search.value.trim()); renderList(); });
-  const inactiveToggle = h("label", { class: "checkbox", id: "showInactiveWrap" },
-    h("input", { type: "checkbox", id: "showInactive", onchange: (e) => { showInactive = e.target.checked; loadPeople(); } }),
-    h("span", {}, "Pasif kişileri göster"));
+  const statusFilter = createSelect({ id: "peopleStatusFilter", size: "sm", ariaLabel: "Durum filtresi", value: filter,
+    options: [{ value: "all", label: "Tümü", icon: "users" }, { value: "active", label: "Aktif", icon: "check-circle" }, { value: "inactive", label: "Pasif", icon: "archive" }],
+    onChange: (v) => { filter = v; selected.clear(); loadPeople(); } });
   const addBtn = h("button", { type: "button", class: "btn btn-primary btn-sm", id: "addUserBtn", onclick: () => ctx.editPerson(null) }, icon("plus", 16), "Yeni kullanıcı");
+  const editBtn = h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "peopleEditBtn", "aria-pressed": "false",
+    onclick: () => setEditing(!editing) });
+  const bulkBtn = h("button", { type: "button", class: "btn btn-danger btn-sm", id: "bulkDeleteBtn", onclick: bulkDelete });
+  const editBar = h("div", { class: "edit-bar", id: "peopleEditBar" },
+    h("span", { class: "muted-text" }, "Kişiyi düzenlemek için üzerine tıklayın, toplu silmek için kutuları işaretleyin."), bulkBtn);
   const list = h("div", { class: "people-list" });
   const sub = h("p", { class: "page-sub" });
   const perfBody = h("div", { class: "perf-body" });
@@ -36,34 +47,58 @@ export function mountPeople(root, ctx) {
     onclick: () => { perfView = perfView === "chart" ? "table" : "chart"; renderPerf(); } });
   const perfSub = h("p", { class: "muted-text" });
 
+  const sectionTabs = [["people", "Kişiler", "users"], ["performance", "Performans Analizi", "chart"]].map(([key, label, ic]) =>
+    h("button", { type: "button", role: "tab", class: "seg-tab", id: `peopleTab-${key}`, "data-section": key,
+      onclick: () => selectSection(key) }, icon(ic, 15), label));
+
+  const peoplePanel = h("section", { class: "panel", id: "peoplePanel", role: "tabpanel" },
+    h("div", { class: "panel-head" },
+      h("div", { class: "panel-title" }, icon("users", 17), h("h2", {}, "Kişi listesi"), h("span", { class: "count-badge", id: "peopleListCount" }, "0")),
+      h("div", { class: "people-toolbar" },
+        h("div", { class: "input-icon" }, icon("search", 16), search),
+        statusFilter.el, editBtn, addBtn)),
+    editBar,
+    h("div", { class: "panel-body" }, list));
+  const perfPanel = h("section", { class: "panel perf-panel", id: "perfPanel", role: "tabpanel", "aria-labelledby": "perfTitle" },
+    h("div", { class: "panel-head" },
+      h("div", {},
+        h("div", { class: "panel-title" }, icon("chart", 17), h("h2", { id: "perfTitle" }, "Performans analizi")),
+        perfSub),
+      h("div", { class: "perf-controls" },
+        h("div", { class: "seg-tabs", role: "group", "aria-label": "Ölçü" }, perfTabs),
+        viewToggle)),
+    perfBody);
+
   root.replaceChildren(
     h("div", { class: "page-head" },
       h("div", {}, h("h1", { class: "page-title" }, "Kişiler"), sub),
     ),
-    h("section", { class: "panel perf-panel", "aria-labelledby": "perfTitle" },
-      h("div", { class: "panel-head" },
-        h("div", {},
-          h("div", { class: "panel-title" }, icon("chart", 17), h("h2", { id: "perfTitle" }, "Performans analizi")),
-          perfSub),
-        h("div", { class: "perf-controls" },
-          h("div", { class: "seg-tabs", role: "group", "aria-label": "Ölçü" }, perfTabs),
-          viewToggle)),
-      perfBody,
-    ),
-    h("section", { class: "panel" },
-      h("div", { class: "panel-head" },
-        h("div", { class: "panel-title" }, icon("users", 17), h("h2", {}, "Kişi listesi"), h("span", { class: "count-badge", id: "peopleListCount" }, "0")),
-        h("div", { class: "people-toolbar" },
-          h("div", { class: "input-icon" }, icon("search", 16), search),
-          inactiveToggle,
-          addBtn)),
-      h("div", { class: "panel-body" }, list),
-    ),
+    h("div", { class: "seg-tabs section-tabs", role: "tablist", "aria-label": "Kişiler bölümleri" }, sectionTabs),
+    peoplePanel,
+    perfPanel,
   );
+
+  function selectSection(key) {
+    section = key;
+    storage.set("peopleSection", key);
+    sectionTabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.section === key)));
+    peoplePanel.hidden = key !== "people";
+    perfPanel.hidden = key !== "performance";
+    if (key === "performance") loadPerf();
+  }
+
+  function setEditing(on) {
+    editing = on && ctx.isAdmin();
+    selected.clear();
+    editBtn.setAttribute("aria-pressed", String(editing));
+    editBtn.replaceChildren(icon(editing ? "check" : "pencil", 15), editing ? "Düzenlemeyi bitir" : "Düzenle");
+    renderList();
+  }
 
   async function loadPeople() {
     try {
-      people = await Api.people.list({ includeInactive: showInactive && ctx.isAdmin() });
+      const all = await Api.people.list({ includeInactive: ctx.isAdmin() && filter !== "active" });
+      people = filter === "inactive" ? all.filter((p) => !p.is_active) : all;
       renderList();
     } catch (err) { toast(err.message, "error"); }
   }
@@ -78,47 +113,54 @@ export function mountPeople(root, ctx) {
   }
 
   function load() {
-    inactiveToggle.hidden = !ctx.isAdmin();
+    statusFilter.el.hidden = !ctx.isAdmin();
     addBtn.hidden = !ctx.isAdmin();
+    editBtn.hidden = !ctx.isAdmin();
+    setEditing(false);
+    selectSection(section);
     loadPeople();
-    loadPerf();
+    if (section === "performance") loadPerf();
   }
 
   // ------------------------------------------------------------ liste
   function row(p) {
     const me = ctx.me();
-    const actions = [];
-    if (p.id !== me.id && p.is_active) {
-      actions.push(h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": `${p.name} kişisine mesaj gönder`, "data-tooltip": "Mesaj gönder",
-        onclick: () => ctx.message(p.id) }, icon("message", 16)));
-    }
-    if (ctx.isAdmin()) {
-      actions.push(h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": `${p.name} düzenle`, "data-tooltip": "Düzenle", onclick: () => ctx.editPerson(p) }, icon("pencil", 16)));
-      if (p.id !== me.id) {
-        actions.push(p.is_active
-          ? h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm btn-danger-text", "aria-label": `${p.name} pasife al`, "data-tooltip": "Pasif sil", "data-action": "deactivate", onclick: () => deactivate(p) }, icon("archive", 16))
-          : h("button", { type: "button", class: "btn btn-secondary btn-sm", "data-action": "activate", onclick: (e) => activate(p, e.currentTarget) }, icon("restore", 15), "Aktif et"));
-      }
-    }
-    return h("div", { class: `person-row${p.is_active ? "" : " is-inactive"}`, "data-id": p.id },
-      avatar(p),
-      h("div", { class: "person-main" },
-        h("div", { class: "person-name" },
-          p.name,
-          p.role === "admin" ? h("span", { class: "pill" }, "Yönetici") : null,
-          !p.is_active ? h("span", { class: "pill pill-muted" }, "Pasif") : null,
-          p.id === me.id ? h("span", { class: "pill pill-muted" }, "Siz") : null,
-        ),
-        h("div", { class: "person-stats" },
-          h("span", {}, h("strong", {}, String(p.project_count)), " proje"),
-          h("span", {}, h("strong", {}, String(p.open_task_count)), " açık görev"),
-          h("span", {}, h("strong", {}, String(p.total_points)), " toplam puan")),
+    const selectable = editing && p.id !== me.id && p.is_active;
+    const check = selectable ? h("input", {
+      type: "checkbox", class: "person-check", "aria-label": `${p.name} seç`, checked: selected.has(p.id),
+      onclick: (e) => e.stopPropagation(),
+      onchange: (e) => { if (e.target.checked) selected.add(p.id); else selected.delete(p.id); updateBulk(); e.currentTarget.closest(".person-row").classList.toggle("is-selected", e.target.checked); },
+    }) : (editing ? h("span", { class: "person-check-spacer" }) : null);
+    return h("div", {
+      class: `person-row${p.is_active ? "" : " is-inactive"}${editing ? " is-editable" : ""}${selected.has(p.id) ? " is-selected" : ""}`,
+      "data-id": p.id, tabindex: editing ? "0" : null, role: editing ? "button" : null,
+      onclick: editing ? () => openPerson(p) : null,
+      onkeydown: editing ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) openPerson(p); } : null,
+    },
+    check,
+    avatar(p),
+    h("div", { class: "person-main" },
+      h("div", { class: "person-name" },
+        p.name,
+        p.role === "admin" ? h("span", { class: "pill" }, "Yönetici") : null,
+        !p.is_active ? h("span", { class: "pill pill-muted" }, "Pasif") : null,
+        p.id === me.id ? h("span", { class: "pill pill-muted" }, "Siz") : null,
       ),
-      h("div", { class: "person-contact" },
-        h("div", { class: "person-email" }, icon("mail", 13), p.email),
-        h("div", { class: "person-phone" }, p.phone ? [icon("phone", 13), p.phone] : h("span", { class: "muted-text" }, "Telefon yok"))),
-      h("div", { class: "person-actions" }, actions),
+      h("div", { class: "person-stats" },
+        h("span", {}, h("strong", {}, String(p.project_count)), " proje"),
+        h("span", {}, h("strong", {}, String(p.open_task_count)), " açık görev"),
+        h("span", {}, h("strong", {}, String(p.total_points)), " toplam puan")),
+    ),
+    h("div", { class: "person-contact" },
+      h("div", { class: "person-email" }, icon("mail", 13), p.email),
+      h("div", { class: "person-phone" }, p.phone ? [icon("phone", 13), p.phone] : h("span", { class: "muted-text" }, "Telefon yok"))),
+    editing ? h("span", { class: "person-edit-hint", "aria-hidden": "true" }, icon("chevron-right", 16)) : null,
     );
+  }
+
+  function updateBulk() {
+    bulkBtn.replaceChildren(icon("trash", 15), `Seçilenleri Sil (${selected.size})`);
+    bulkBtn.disabled = !selected.size;
   }
 
   function renderList() {
@@ -126,29 +168,56 @@ export function mountPeople(root, ctx) {
     sub.textContent = `Sistemde kayıtlı ${active} aktif kişi, alfabetik sırada`;
     const shown = people.filter((p) => !query || [p.name, p.email, p.phone].some((v) => trLower(v).includes(query)));
     root.querySelector("#peopleListCount").textContent = String(shown.length);
-    list.replaceChildren(...(shown.length ? shown.map(row) : [h("div", { class: "list-empty" }, people.length ? "Aramaya uyan kişi bulunamadı." : "Henüz kayıtlı kişi yok.")]));
+    editBar.hidden = !editing;
+    peoplePanel.classList.toggle("is-editing", editing);
+    updateBulk();
+    list.replaceChildren(...(shown.length ? shown.map(row) : [h("div", { class: "list-empty" }, people.length ? "Aramaya uyan kişi bulunamadı." : "Bu filtrede kişi yok.")]));
   }
 
-  async function deactivate(p) {
+  function openPerson(p) {
+    if (!p.is_active) { activate(p); return; }
+    ctx.editPerson(p, { onDelete: (person, modal) => deactivate(person, modal) });
+  }
+
+  async function deactivate(p, parentModal) {
     const { confirmed } = await confirmDialog({
-      title: "Kişiyi pasife al",
-      message: `${p.name} pasife alınacak.`,
+      title: "Kişiyi Sil",
+      message: `${p.name} silinecek (pasife alınacak).`,
       details: [
         "Kişi giriş yapamaz; listelerde, proje üyelerinde ve seçim kutularında görünmez.",
         "Kayıt ve geçmiş görevleri veritabanında korunur (kalıcı silme yapılmaz).",
-        "İstediğiniz zaman \"Pasif kişileri göster\" ile geri alabilirsiniz.",
+        "Durum filtresinden \"Pasif\" seçilerek yeniden aktif edilebilir.",
       ],
-      confirmLabel: "Pasife al",
+      confirmLabel: "Kişiyi Sil",
       danger: true,
       onConfirm: () => Api.people.deactivate(p.id),
-      success: `${p.name} pasife alındı.`,
+      success: `${p.name} silindi (pasif).`,
     });
-    if (confirmed) { await ctx.reloadPeople(); load(); }
+    if (confirmed) { parentModal?.close(); await ctx.reloadPeople(); loadPeople(); }
   }
 
-  async function activate(p, button) {
-    const r = await runAction(() => Api.people.activate(p.id), { button, success: `${p.name} yeniden aktif.` });
-    if (r.ok) { await ctx.reloadPeople(); load(); }
+  async function bulkDelete() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const names = people.filter((p) => selected.has(p.id)).map((p) => p.name);
+    const { confirmed } = await confirmDialog({
+      title: "Seçilenleri Sil",
+      message: `${ids.length} kişi silinecek (pasife alınacak).`,
+      details: [names.join(", "), "Kayıtlar veritabanında korunur; Pasif filtresinden geri alınabilir."],
+      confirmLabel: `${ids.length} kişiyi sil`,
+      danger: true,
+      onConfirm: () => Api.people.deactivateMany(ids),
+      success: `${ids.length} kişi silindi (pasif).`,
+    });
+    if (confirmed) { selected.clear(); await ctx.reloadPeople(); loadPeople(); }
+  }
+
+  async function activate(p) {
+    const { confirmed } = await confirmDialog({
+      title: "Kişiyi aktif et", message: `${p.name} yeniden aktif edilsin mi?`, details: ["Kişi tekrar giriş yapabilir ve projelere eklenebilir."],
+      confirmLabel: "Aktif et", onConfirm: () => Api.people.activate(p.id), success: `${p.name} yeniden aktif.`,
+    });
+    if (confirmed) { await ctx.reloadPeople(); loadPeople(); }
   }
 
   // ------------------------------------------------------- performans

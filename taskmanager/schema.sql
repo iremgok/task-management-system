@@ -1,4 +1,4 @@
--- TaskFlow - SQLite şeması (sürüm 4)
+-- TaskFlow - SQLite şeması (sürüm 5)
 -- Tüm ifadeler "IF NOT EXISTS" kullanır; uygulama her açılışta güvenle çalıştırabilir.
 -- Eski veritabanları database.py içindeki geçişlerle bu şemaya yükseltilir.
 --
@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS people (
     session_version INTEGER NOT NULL DEFAULT 0,
     is_active       INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     deactivated_at  TEXT    NULL,
-    merged_into_id  INTEGER NULL REFERENCES people(id)
+    merged_into_id  INTEGER NULL REFERENCES people(id),
+    language        TEXT    NOT NULL DEFAULT 'tr' CHECK (language IN ('tr', 'en')),
+    theme           TEXT    NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark'))
 );
 
 -- role: 'Yürütücü' proje yetkilisidir (projeyi düzenler, üyeleri yönetir, görev yürütücüsü olabilir).
@@ -83,12 +85,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     status             TEXT    NOT NULL DEFAULT 'Yapılacak'
                        CHECK (status IN ('Yapılacak', 'Devam Ediyor', 'Tamamlandı')),
     effort_points      INTEGER NOT NULL
-                       CHECK (effort_points IN (1, 2, 3, 5, 8, 13)),
+                       CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13)),
     assigned_person_id INTEGER NULL REFERENCES people(id),
     description        TEXT    NOT NULL DEFAULT '',
     note               TEXT    NOT NULL DEFAULT '',
     tag                TEXT    NOT NULL DEFAULT 'FEATURE'
-                       CHECK (tag IN ('FEATURE', 'FIX', 'BUG', 'IMPROVEMENT', 'RESEARCH', 'DOCUMENTATION')),
+                       CHECK (tag IN ('FEATURE', 'FIX', 'BUG', 'IMPROVEMENT', 'RESEARCH', 'DOCUMENTATION', 'OTHER')),
+    custom_tag         TEXT    NULL CHECK (custom_tag IS NULL OR length(trim(custom_tag)) BETWEEN 1 AND 30),
     due_date           TEXT    NULL
                        CHECK (due_date IS NULL OR date(due_date) IS due_date),
     task_number        INTEGER NOT NULL DEFAULT 0,
@@ -104,7 +107,9 @@ CREATE TABLE IF NOT EXISTS subtasks (
     title        TEXT    NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 150),
     is_done      INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0, 1)),
     created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
-    completed_at TEXT    NULL
+    completed_at TEXT    NULL,
+    assigned_person_id INTEGER NULL REFERENCES people(id),
+    effort_points INTEGER NOT NULL DEFAULT 0 CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13))
 );
 
 -- Teslim tarihi hatırlatmalarının gönderim kaydı.
@@ -146,6 +151,19 @@ CREATE TABLE IF NOT EXISTS notes (
     status     TEXT    NOT NULL DEFAULT 'Fikirler'
                CHECK (status IN ('Fikirler', 'Yapılacaklar', 'Tamamlananlar')),
     position   INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    note_date  TEXT    NULL CHECK (note_date IS NULL OR date(note_date) IS note_date)
+);
+
+-- Serbest metin not sayfaları (Notlar ekranındaki metin alanı ve sidebar'daki not sekmeleri).
+-- is_default = 1: Notlar ekranındaki kişisel metin alanı (kişi başına bir tane).
+CREATE TABLE IF NOT EXISTS note_pages (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id   INTEGER NOT NULL REFERENCES people(id),
+    title      TEXT    NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 60),
+    content    TEXT    NOT NULL DEFAULT '' CHECK (length(content) <= 20000),
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
     created_at TEXT    NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
 );
@@ -223,6 +241,8 @@ CREATE INDEX IF NOT EXISTS idx_attendees_person ON event_attendees(person_id);
 CREATE INDEX IF NOT EXISTS idx_messages_conv  ON messages(conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_columns_project ON project_columns(project_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_tasks_project_number ON tasks(project_id, task_number);
+CREATE INDEX IF NOT EXISTS idx_note_pages_owner ON note_pages(owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_note_pages_default ON note_pages(owner_id) WHERE is_default = 1;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_columns_default ON project_columns(project_id, status) WHERE is_default = 1;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_columns_name ON project_columns(project_id, name COLLATE NOCASE);
 

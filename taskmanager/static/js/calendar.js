@@ -2,20 +2,24 @@
 // etme, davete yanıt verme. Veriler veritabanında saklanır; davetlilere e-posta gönderilir.
 import { Api } from "./api.js";
 import { EVENT_KINDS, LIMITS } from "./constants.js";
-import { avatar, formatTime, h, icon, isoDate, parseLocalDateTime, sortByName, todayISO } from "./dom.js";
+import { avatar, dateFormat, formatTime, h, icon, isoDate, parseLocalDateTime, sortByName, storage, todayISO } from "./dom.js";
 import { createFormErrors, field } from "./forms.js";
+import { specialDaysOn } from "./holidays.js";
+import { openNoteEditor } from "./notes.js";
 import { confirmDialog, createMultiSelect, createSelect, openModal, runAction, toast } from "./ui.js";
 
-const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const RESPONSE_LABEL = { "Bekliyor": "Yanıt bekleniyor", "Katılıyor": "Katılıyor", "Katılmıyor": "Katılmıyor" };
-const dayFmt = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+const dayFmt = { format: (d) => dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(d) };
+const ZOOM_LEVELS = 4; // 0: küçük … 3: çok büyük
 
 export function mountCalendar(root, ctx) {
   const now = new Date();
   let month = new Date(now.getFullYear(), now.getMonth(), 1);
   let selected = todayISO();
   let events = [];
+  let notes = [];
+  let zoom = Math.min(ZOOM_LEVELS - 1, Math.max(0, Number(storage.get("calendarZoom") ?? 1)));
 
   const title = h("h2", { class: "cal-month", id: "calMonth", "aria-live": "polite" });
   const grid = h("div", { class: "cal-grid", role: "grid", "aria-labelledby": "calMonth" });
@@ -26,6 +30,7 @@ export function mountCalendar(root, ctx) {
       h("div", {}, h("h1", { class: "page-title" }, "Takvim"),
         h("p", { class: "page-sub" }, "Toplantılarınız ve davet edildiğiniz etkinlikler")),
       h("div", { class: "page-actions" },
+        h("button", { type: "button", class: "btn btn-secondary", id: "newCalendarNoteBtn", onclick: () => addNote(selected) }, icon("sticky-note", 16), "Takvime not ekle"),
         h("button", { type: "button", class: "btn btn-primary", id: "newEventBtn", onclick: () => openEventModal(null, selected) }, icon("plus", 16), "Yeni toplantı")),
     ),
     h("div", { class: "cal-layout" },
@@ -34,7 +39,10 @@ export function mountCalendar(root, ctx) {
           h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Önceki ay", id: "calPrev", onclick: () => shift(-1) }, icon("chevron-left", 18)),
           title,
           h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Sonraki ay", id: "calNext", onclick: () => shift(1) }, icon("chevron-right", 18)),
-          h("button", { type: "button", class: "btn btn-secondary btn-sm", style: "margin-left:auto", onclick: goToday }, "Bugün"),
+          h("div", { class: "cal-zoom", role: "group", "aria-label": "Takvim boyutu" },
+            h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", id: "calZoomOut", "aria-label": "Küçült", "data-tooltip": "Küçült", onclick: () => setZoom(zoom - 1) }, icon("zoom-out", 17)),
+            h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", id: "calZoomIn", "aria-label": "Büyüt", "data-tooltip": "Büyüt", onclick: () => setZoom(zoom + 1) }, icon("zoom-in", 17))),
+          h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: goToday }, "Bugün"),
         ),
         h("div", { class: "cal-weekdays", "aria-hidden": "true" }, WEEKDAYS.map((d) => h("span", {}, d))),
         grid,
@@ -51,15 +59,34 @@ export function mountCalendar(root, ctx) {
     return { start, end };
   }
 
+  function setZoom(level) {
+    zoom = Math.min(ZOOM_LEVELS - 1, Math.max(0, level));
+    storage.set("calendarZoom", zoom);
+    applyZoom();
+  }
+  function applyZoom() {
+    const main = root.querySelector(".cal-layout");
+    for (let i = 0; i < ZOOM_LEVELS; i += 1) main.classList.toggle(`cal-zoom-${i}`, i === zoom);
+    root.querySelector("#calZoomOut").disabled = zoom === 0;
+    root.querySelector("#calZoomIn").disabled = zoom === ZOOM_LEVELS - 1;
+  }
+  applyZoom();
+
   async function load() {
     const { start, end } = range();
     try {
-      events = await Api.events.list(isoDate(start), isoDate(end));
+      [events, notes] = await Promise.all([Api.events.list(isoDate(start), isoDate(end)), Api.notes.list()]);
+      notes = notes.filter((n) => n.note_date);
     } catch (err) {
       toast(err.message, "error");
       events = [];
+      notes = [];
     }
     render();
+  }
+
+  function addNote(dateIso) {
+    openNoteEditor({ date: dateIso, onSaved: (n) => { if (n?.note_date) selected = n.note_date; load(); } });
   }
 
   function shift(n) { month = new Date(month.getFullYear(), month.getMonth() + n, 1); load(); }
@@ -68,7 +95,7 @@ export function mountCalendar(root, ctx) {
   const eventsOn = (iso) => events.filter((e) => e.start_at.slice(0, 10) <= iso && e.end_at.slice(0, 10) >= iso && !(e.end_at.slice(0, 10) === iso && e.end_at.slice(11) === "00:00" && e.start_at.slice(0, 10) !== iso));
 
   function render() {
-    title.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
+    title.textContent = dateFormat({ month: "long", year: "numeric" }).format(month);
     const { start } = range();
     const todayIso = todayISO();
     const cells = [];
@@ -77,18 +104,26 @@ export function mountCalendar(root, ctx) {
       d.setDate(start.getDate() + i);
       const iso = isoDate(d);
       const list = eventsOn(iso);
+      const dayNotes = notes.filter((n) => n.note_date === iso);
+      const special = specialDaysOn(iso);
       cells.push(h("div", {
         role: "gridcell", tabindex: iso === selected ? "0" : "-1", "data-date": iso,
         class: `cal-cell${d.getMonth() !== month.getMonth() ? " is-outside" : ""}${iso === todayIso ? " is-today" : ""}${iso === selected ? " is-selected" : ""}`,
-        "aria-label": `${dayFmt.format(d)}, ${list.length} etkinlik`, "aria-selected": String(iso === selected),
+        "aria-label": `${dayFmt.format(d)}, ${list.length} etkinlik${special.length ? `, ${special.map((s) => s.name).join(", ")}` : ""}`,
+        "aria-selected": String(iso === selected),
         onclick: () => select(iso), ondblclick: () => openEventModal(null, iso),
         onkeydown: (e) => keyNav(e, d),
       },
-      h("span", { class: "cal-day" }, String(d.getDate())),
+      h("div", { class: "cal-cell-head" },
+        h("span", { class: "cal-day" }, String(d.getDate())),
+        special.length ? h("span", { class: "cal-special" }, special.map((s) =>
+          h("span", { class: `special-badge special-${s.kind}`, title: `${s.name} · ${s.label}`, "data-tooltip": s.name }, icon(s.icon, 12)))) : null),
+      special.length && zoom >= 2 ? h("span", { class: "cal-special-name" }, special[0].name) : null,
       h("div", { class: "cal-events" },
         list.slice(0, 3).map((e) => h("span", { class: `cal-chip kind-${e.kind === "Toplantı" ? "meeting" : "event"}${e.my_response === "Bekliyor" ? " is-pending" : ""}`, title: `${formatTime(e.start_at)} ${e.title}` },
           h("span", { class: "cal-chip-time" }, formatTime(e.start_at)), e.title)),
-        list.length > 3 ? h("span", { class: "cal-more" }, `+${list.length - 3} daha`) : null),
+        dayNotes.slice(0, 2).map((n) => h("span", { class: `cal-chip kind-note note-${n.color}`, title: `Not: ${n.title}` }, icon("sticky-note", 11), n.title)),
+        list.length + dayNotes.length > 5 || list.length > 3 ? h("span", { class: "cal-more" }, `+${Math.max(0, list.length - 3) + Math.max(0, dayNotes.length - 2)} daha`) : null),
       ));
     }
     grid.replaceChildren(...cells);
@@ -111,14 +146,26 @@ export function mountCalendar(root, ctx) {
 
   function renderAgenda() {
     const list = eventsOn(selected);
+    const dayNotes = notes.filter((n) => n.note_date === selected);
+    const special = specialDaysOn(selected);
     agenda.replaceChildren(
       h("div", { class: "panel-head" },
         h("div", { class: "panel-title" }, icon("calendar", 17), h("h2", { id: "agendaTitle" }, dayFmt.format(parseLocalDateTime(`${selected}T00:00`)))),
         h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Bu güne toplantı ekle", "data-tooltip": "Bu güne ekle",
           onclick: () => openEventModal(null, selected) }, icon("plus", 17))),
-      h("div", { class: "panel-body agenda-list" }, list.length ? list.map(eventCard)
-        : h("div", { class: "agenda-empty" }, h("p", {}, "Bu gün için planlanmış bir şey yok."),
-          h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => openEventModal(null, selected) }, icon("plus", 15), "Toplantı planla"))),
+      h("div", { class: "panel-body agenda-list" },
+        special.map((s) => h("div", { class: `agenda-special special-${s.kind}` }, h("span", { class: `special-badge special-${s.kind}` }, icon(s.icon, 13)),
+          h("div", {}, h("strong", {}, s.name), h("span", { class: "muted-text" }, s.label)))),
+        list.map(eventCard),
+        dayNotes.map((n) => h("article", { class: `agenda-note note-${n.color}`, "data-id": n.id },
+          h("div", { class: "agenda-note-head" }, icon("sticky-note", 14), h("strong", {}, n.title),
+            h("button", { type: "button", class: "btn btn-ghost btn-xs", "aria-label": `${n.title} notunu düzenle`,
+              onclick: () => openNoteEditor({ note: n, onSaved: () => load() }) }, icon("pencil", 14))),
+          n.content ? h("p", {}, n.content) : null)),
+        !list.length && !dayNotes.length ? h("div", { class: "agenda-empty" }, h("p", {}, "Bu gün için planlanmış bir şey yok."),
+          h("div", { class: "agenda-empty-actions" },
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => openEventModal(null, selected) }, icon("plus", 15), "Toplantı planla"),
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => addNote(selected) }, icon("sticky-note", 15), "Not ekle"))) : null),
     );
   }
 

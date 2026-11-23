@@ -121,7 +121,9 @@ export function openFloating(anchor, el, { placement, matchWidth = false, onClos
   positionFloating(anchor, el, { placement });
 
   const onPointerDown = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) close(); };
-  const onScroll = (e) => { if (!el.contains(e.target)) close(); };
+  // Açılıştan hemen sonra gelen (tıklama öncesi yumuşak kaydırmadan kalan) scroll olayları yok sayılır.
+  const openedAt = performance.now();
+  const onScroll = (e) => { if (!el.contains(e.target) && performance.now() - openedAt > 150) close(); };
   const onKey = (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();

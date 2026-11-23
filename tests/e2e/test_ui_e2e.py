@@ -321,7 +321,7 @@ def test_create_task_with_lead_and_effort_points(page):
     page.screenshot(path=SHOTS / "task-form.png")
 
     # puan seçenekleri yalnızca 1,2,3,5,8,13
-    assert form.locator(".effort-option").all_inner_texts() == ["1", "2", "3", "5", "8", "13"]
+    assert form.locator(".effort-option").all_inner_texts() == ["0", "1", "2", "3", "5", "8", "13"]
 
     # yürütücü listesinde yalnızca Yürütücü rolündekiler
     form.locator('[data-field="lead_person_id"] .select-trigger').click()
@@ -330,14 +330,14 @@ def test_create_task_with_lead_and_effort_points(page):
     page.keyboard.press("Escape")
 
     # başlık sınırı: yalnızca boşluk ve 151 karakter reddedilir
-    form.locator("input[type=text]").fill("     ")
+    form.locator("input[type=text]").first.fill("     ")
     form.locator("button[type=submit]").click()
     assert "boş olamaz" in form.locator('[data-field="title"] .field-error').inner_text()
-    form.locator("input[type=text]").fill("x" * 151)
+    form.locator("input[type=text]").first.fill("x" * 151)
     form.locator("button[type=submit]").click()
     assert "150" in form.locator('[data-field="title"] .field-error').inner_text()
 
-    form.locator("input[type=text]").fill("  E2E: rapor hazırla  ")
+    form.locator("input[type=text]").first.fill("  E2E: rapor hazırla  ")
     form.locator("textarea").nth(0).fill("Aylık rapor taslağı")
     form.locator("textarea").nth(1).fill("Finans ekibinden veri bekleniyor")
     choose(page, form.locator('[data-field="lead_person_id"] .select-trigger'), leads[-1])
@@ -378,7 +378,7 @@ def test_project_name_limits(page):
     # yeni projenin ilk görevi #1
     page.click("#toggleTaskForm")
     page.wait_for_timeout(300)
-    page.locator("#taskCreate input[type=text]").fill("İlk görev")
+    page.locator("#taskCreate input[type=text]").first.fill("İlk görev")
     page.locator("#taskCreate button[type=submit]").click()
     page.wait_for_selector(".task-card .card-id >> text=#1")
 
@@ -417,7 +417,7 @@ def test_member_add_list_excludes_existing_members(page):
     assert options and not (options & members)
     page.locator(".select-popup:not(.closing) .select-option").first.click()
     page.click("#memberAddBtn")
-    page.wait_for_function(f"document.querySelectorAll('.member-chip').length === {len(members) + 1}")
+    page.wait_for_function(f"document.querySelectorAll('.member-trigger').length === {len(members) + 1}")
     assert api(page, f"/api/projects/{pid}/members", "POST", {"person_id": board(page, pid)["members"][0]["id"]})["status"] == 409
 
 
@@ -473,7 +473,7 @@ def test_demo_tasks_numbered_from_one(page):
 def test_member_popover(page):
     pid = open_project(page, "Kurumsal Web Sitesi Yenileme")
     m = max(board(page, pid)["members"], key=lambda x: x["total_tasks"])
-    page.locator(".member-trigger", has_text=m["name"]).click()  # varsayılan kompakt; tıklayınca ayrıntı
+    page.locator(f".member-trigger[data-id='{m['id']}']").click()  # yalnızca fotoğraf; tıklayınca ayrıntı
     page.wait_for_selector(".popover.is-visible")
     page.wait_for_timeout(200)
     values = page.locator(".popover .pop-stat-value").all_inner_texts()
@@ -666,14 +666,14 @@ def test_mobile_project_member_add_remove_bugfix(page, server):
     assert options == sorted(options, key=lambda s: s.replace("Ç", "C~").replace("Ö", "O~").replace("Ş", "S~"))
     page.locator(".select-popup:not(.closing) .select-option", has_text="Can Öztürk").click()
     page.click("#memberAddBtn")
-    page.wait_for_selector(".member-trigger:has-text('Can Öztürk')")
+    page.wait_for_selector(".member-trigger[aria-label^='Can Öztürk']")
     assert server["mailer"].sent[-1][0] == "can.ozturk@example.com"
     assert "Mobil Uygulama v2.0" in server["mailer"].sent[-1][1]
     # üyeyi çıkar (ad -> popup -> Projeden çıkar)
-    page.locator(".member-trigger", has_text="Can Öztürk").click()
+    page.locator(".member-trigger[aria-label^='Can Öztürk']").click()
     page.locator('.popover [data-member-action="remove"]').click()
     page.locator(f"{MODAL} .btn-danger").click()
-    page.wait_for_selector(".member-trigger:has-text('Can Öztürk')", state="detached")
+    page.wait_for_selector(".member-trigger[aria-label^='Can Öztürk']", state="detached")
     assert "projesinden çıkarıldınız" in server["mailer"].sent[-1][1]
     assert all(m["name"] != "Can Öztürk" for m in board(page, pid)["members"])
 
@@ -706,7 +706,7 @@ def test_custom_column_color_eye_and_drag(page):
     page.wait_for_selector(f".task-card[data-id='{task_id}']")
     # varsayılan sütun yeniden adlandırma
     page.locator(".board-column.is-default[data-status='Yapılacak'] .column-menu").click()
-    page.locator(".menu .menu-item", has_text="Adı ve rengi düzenle").click()
+    page.locator(".menu .menu-item", has_text="Adı ve Rengi Düzenle").click()
     page.locator(f"{MODAL} input[type=text]").fill("Bekleyen")
     page.locator(f"{MODAL} .modal-foot .btn-primary").click()
     page.wait_for_selector(".column-title >> text=Bekleyen")
@@ -819,7 +819,12 @@ def test_people_page_stats_performance_and_soft_delete(page):
     base = [n.replace("Yönetici", "").replace("Siz", "").strip() for n in names]
     assert base.index("Can Öztürk") < base.index("Deniz Çelik") < base.index("Ece Yıldız") < base.index("Zeynep Kaya")
     assert "toplam puan" in page.locator(".person-row").first.inner_text()
-    # Performans grafiği
+    # Satırlarda işlem ikonu yok (mesaj / düzenle / sil)
+    assert page.locator(".person-row button").count() == 0
+    # Performans grafiği ayrı sekmede
+    assert not page.locator("#perfPanel").is_visible()
+    page.click("#peopleTab-performance")
+    assert not page.locator("#peoplePanel").is_visible()
     page.wait_for_selector(".perf-row")
     page.locator('.seg-tab[data-metric="late_rate"]').click()
     page.locator(".perf-row").first.hover()
@@ -827,14 +832,21 @@ def test_people_page_stats_performance_and_soft_delete(page):
     assert "Gecikme" in page.locator(".chart-tip").inner_text()
     page.click("#perfViewToggle")
     page.wait_for_selector(".perf-table")
-    # Pasif silme
-    row = page.locator(".person-row", has_text="Deniz Çelik")
-    row.locator('[data-action="deactivate"]').click()
-    page.locator(f"{MODAL} .btn-danger").click()
+    page.click("#peopleTab-people")
+    # Düzenle -> kişiye tıkla -> en altta Kişiyi Sil (pasif)
+    page.click("#peopleEditBtn")
+    page.locator(".person-row", has_text="Deniz Çelik").click()
+    page.click("#deletePersonBtn")
+    page.locator(f"{MODAL} .btn-danger").last.click()
     page.wait_for_selector(".person-row:has-text('Deniz Çelik')", state="detached")
-    page.check("#showInactive")
+    # Tümü / Aktif / Pasif filtresi
+    choose(page, page.locator("#peopleStatusFilter"), "Pasif")
     page.wait_for_selector(".person-row.is-inactive:has-text('Deniz Çelik')")
-    page.locator(".person-row", has_text="Deniz Çelik").locator('[data-action="activate"]').click()
+    assert page.locator(".person-row:not(.is-inactive)").count() == 0
+    page.locator(".person-row", has_text="Deniz Çelik").click()
+    page.locator(f"{MODAL} .btn-primary").click()
+    page.wait_for_selector(".person-row:has-text('Deniz Çelik')", state="detached")
+    choose(page, page.locator("#peopleStatusFilter"), "Tümü")
     page.wait_for_selector(".person-row:not(.is-inactive):has-text('Deniz Çelik')")
 
 
@@ -859,3 +871,226 @@ def test_delete_account_two_step(anon_page):
     pg.fill("#loginPassword", "Guclu1234")
     pg.click("#loginSubmit")
     pg.wait_for_selector(".auth-notice-error")
+
+
+# ======================================================================
+# Sürüm 5 kabul testleri
+# ======================================================================
+def test_members_photos_only_plus_button_and_edit_on_right(page):
+    pid = open_project(page, "Kurumsal Web Sitesi Yenileme")
+    strip = page.locator(".members-strip")
+    names = [m["name"] for m in board(page, pid)["members"]]
+    text = strip.inner_text()
+    assert all(n not in text for n in names)  # adlar görünmez, yalnızca fotoğraf/baş harf
+    assert page.locator(".member-trigger .avatar").count() == len(names)
+    assert page.locator(".section-actions #toggleMemberAdd").count() == 0  # ayrı "Kişi Ekle" butonu yok
+    plus = page.locator(".members-strip #toggleMemberAdd")
+    pbox, sbox = plus.bounding_box(), strip.bounding_box()
+    assert pbox["x"] + pbox["width"] > sbox["x"] + sbox["width"] - 40  # üyeler alanının en sağında
+    plus.click()
+    page.wait_for_selector("#memberAddCollapse.is-open")
+    ebox = page.locator("#editProjectBtn").bounding_box()
+    assert ebox["x"] + ebox["width"] > 1440 - 60  # Düzenle en sağda
+
+
+def test_effort_zero_other_tag_and_subtasks_on_create(page):
+    pid = open_project(page, "Müşteri Destek Portalı")
+    member = next(m for m in board(page, pid)["members"] if m["name"] != "Ayşe Yılmaz")
+    page.click("#toggleTaskForm")
+    page.wait_for_timeout(350)
+    form = page.locator("#taskCreate")
+    form.locator("input[type=text]").first.fill("E2E sıfır puanlı görev")
+    form.locator('.effort-option[data-points="8"]').click()
+    form.locator('.tag-option[data-tag="OTHER"]').click()
+    form.locator("button[type=submit]").click()
+    assert "ad yazın" in form.locator('[data-field="custom_tag"] .field-error').inner_text()
+    form.locator(".custom-tag-input").fill("Hukuk")
+    sub_input = form.locator(".subtask-builder .subtask-add input")
+    sub_input.fill("Sözleşme taslağı")
+    sub_input.press("Enter")
+    row = form.locator(".subtask-builder-row").first
+    choose(page, row.locator(".select-trigger").first, member["name"])
+    choose(page, row.locator(".select-trigger").nth(1), "5 puan")
+    sub_input.fill("Kontrol")
+    sub_input.press("Enter")
+    form.locator("button[type=submit]").click()
+    page.wait_for_selector(".task-card:has-text('E2E sıfır puanlı görev')")
+    task = next(t for t in board(page, pid)["tasks"] if t["title"] == "E2E sıfır puanlı görev")
+    assert (task["tag"], task["custom_tag"], task["subtask_total"]) == ("OTHER", "Hukuk", 2)
+    card = page.locator(f".task-card[data-id='{task['id']}']")
+    assert "HUKUK" in card.locator(".tag").inner_text()
+    subs = api(page, f"/api/tasks/{task['id']}/subtasks")["data"]
+    assert (subs[0]["assigned_person_name"], subs[0]["effort_points"]) == (member["name"], 5)
+    # 0 puanlı görev
+    page.click("#toggleTaskForm")
+    page.wait_for_timeout(350)
+    form.locator("input[type=text]").first.fill("E2E puansız")
+    form.locator('.effort-option[data-points="0"]').click()
+    form.locator("button[type=submit]").click()
+    page.wait_for_selector(".task-card:has-text('E2E puansız')")
+    assert next(t for t in board(page, pid)["tasks"] if t["title"] == "E2E puansız")["effort_points"] == 0
+    # Alt görev düzenleme penceresinde başka kişiye, daha düşük puanla atanır
+    page.locator(f".task-card[data-id='{task['id']}']").click()
+    page.wait_for_selector(".subtask")
+    sub = page.locator(".subtask", has_text="Kontrol")
+    choose(page, sub.locator(".select-trigger").first, member["name"])
+    page.wait_for_selector(".toast-success >> text=Alt görev güncellendi")
+    points = [t.strip() for t in sub.locator(".select-trigger").nth(1).click() or page.locator(".select-popup:not(.closing) .select-text").all_inner_texts()]
+    assert "8 puan" not in points and "13 puan" not in points  # ana görevden (8) düşük
+    page.keyboard.press("Escape")
+
+
+def test_default_column_can_be_deleted(page):
+    page.click("#projectsNewBtn")
+    page.fill(f"{MODAL} input[type=text]", "E2E Sütunlar")
+    page.locator(f"{MODAL} .modal-foot .btn-primary").click()
+    page.wait_for_function("document.querySelector('#projectTitle')?.textContent === 'E2E Sütunlar'")
+    pid = int(page.evaluate("location.hash.split('/').pop()"))
+    page.click("#toggleTaskForm")
+    page.wait_for_timeout(300)
+    page.locator("#taskCreate input[type=text]").first.fill("Taşınacak görev")
+    page.locator("#taskCreate button[type=submit]").click()
+    page.wait_for_selector(".task-card:has-text('Taşınacak görev')")
+    page.locator(".board-column[data-status='Yapılacak'] .column-menu").click()
+    page.locator(".menu .menu-item", has_text="Sütunu Sil").click()
+    choose(page, page.locator("#deleteColumnTarget"), "Tamamlandı")
+    page.click("#confirmDeleteColumn")
+    page.wait_for_selector(".board-column[data-status='Yapılacak']", state="detached")
+    page.wait_for_selector(".board-column[data-status='Tamamlandı'] .task-card:has-text('Taşınacak görev')")
+    data = board(page, pid)
+    assert [c["name"] for c in data["columns"]] == ["Devam Ediyor", "Tamamlandı"]
+    assert data["tasks"][0]["status"] == "Tamamlandı"
+
+
+def test_sidebar_note_pages_and_collapse(page):
+    page.click("#newNotePageBtn")
+    page.wait_for_selector("#notePageTitle")
+    page.fill("#notePageTitle", "Toplantı notları")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#notePagesNav .nav-subitem:has-text('Toplantı notları')")
+    pad = page.locator("#notePagePad")
+    pad.click()
+    page.click("#notePagePad-bullet")
+    page.keyboard.type("Bütçe")
+    page.keyboard.press("Enter")
+    page.keyboard.type("Takvim")
+    page.wait_for_selector(".pad-status >> text=Kaydedildi")
+    pid = int(page.evaluate("location.hash.split('/').pop()"))
+    assert api(page, f"/api/note-pages/{pid}")["data"]["content"] == "• Bütçe\n• Takvim"
+    # Notlar'ın solundaki ok alt sekmeleri gizler; Projelerim de aynı şekilde
+    page.click("#navToggle-notes")
+    assert page.locator("#notePagesNav").count() == 0
+    page.click("#navToggle-notes")
+    page.wait_for_selector("#notePagesNav")
+    page.click("#navToggle-projects")
+    assert not page.locator("#projectNav").is_visible()
+    page.reload()
+    page.wait_for_selector("#notePagesNav")
+    assert not page.locator("#projectNav").is_visible()  # tercih hatırlanır
+    page.click("#navToggle-projects")
+    assert page.locator("#projectNav").is_visible()
+    # Sidebar'ın altında boşluk var (Mesajlarım'dan sonra liste hemen bitmiyor)
+    assert page.locator(".sidebar-nav").evaluate("el => parseFloat(getComputedStyle(el).paddingBottom)") >= 24
+    # sayfayı sil
+    page.click("#deleteNotePageBtn")
+    page.locator(f"{MODAL} .btn-danger").click()
+    page.wait_for_function("location.hash === '#/notes'")
+
+
+def test_notes_free_text_area_above_kanban(page):
+    page.click("#navNotes")
+    page.wait_for_selector("#notePad")
+    pad_box = page.locator("#notePad").bounding_box()
+    board_box = page.locator(".notes-board").bounding_box()
+    assert pad_box["y"] < board_box["y"]
+    assert "Özel" in page.locator("#notesSub").inner_text()
+    assert "yalnızca siz" not in page.content()
+    page.locator("#notePad").click()
+    page.click("#notePad-number")
+    page.keyboard.type("Birinci")
+    page.keyboard.press("Enter")
+    page.keyboard.type("İkinci")
+    page.wait_for_selector(".pad-status >> text=Kaydedildi")
+    assert api(page, "/api/note-pages/default")["data"]["content"].endswith("1. Birinci\n2. İkinci")
+    assert page.locator("#notePad").evaluate("el => getComputedStyle(el).resize") == "vertical"
+
+
+def test_calendar_zoom_notes_and_holidays(page):
+    page.click("#navCalendar")
+    page.wait_for_selector(".cal-cell")
+    h0 = page.locator(".cal-cell").first.bounding_box()["height"]
+    page.click("#calZoomIn")
+    h1 = page.locator(".cal-cell").first.bounding_box()["height"]
+    assert h1 > h0
+    page.click("#calZoomOut")
+    page.click("#calZoomOut")
+    assert page.locator(".cal-cell").first.bounding_box()["height"] < h0
+    page.click("#calZoomIn")
+    # Takvime not
+    day = (date.today() + timedelta(days=3)).isoformat()
+    page.click("#newCalendarNoteBtn")
+    modal = page.locator(MODAL)
+    modal.locator("input[type=text]").fill("E2E takvim notu")
+    modal.locator("input[type=date]").fill(day)
+    modal.locator(".modal-foot .btn-primary").click()
+    page.wait_for_selector(f".cal-cell[data-date='{day}'] .kind-note:has-text('E2E takvim notu')")
+    assert any(n["title"] == "E2E takvim notu" and n["note_date"] == day for n in api(page, "/api/notes")["data"])
+    # Özel günler: Cumhuriyet Bayramı (29 Ekim) ikonla gösterilir
+    year = date.today().year
+    while page.locator(f".cal-cell[data-date='{year}-10-29']").count() == 0:
+        page.click("#calPrev" if date.today().month > 10 else "#calNext")
+        page.wait_for_timeout(150)
+    cell = page.locator(f".cal-cell[data-date='{year}-10-29']")
+    assert cell.locator(".special-national").count() == 1
+    cell.click()
+    assert "Cumhuriyet Bayramı" in page.locator(".cal-agenda").inner_text()
+
+
+def test_theme_and_language_switch(page):
+    page.click("#userChip")
+    page.wait_for_selector("#pref-theme")
+    page.locator('#pref-theme [data-value="dark"]').click()
+    page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+    bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+    assert bg != "rgb(248, 250, 252)"
+    page.locator('#pref-language [data-value="en"]').click()
+    page.wait_for_function("document.documentElement.lang === 'en'")
+    page.wait_for_selector("#navProjects >> text=My Projects")
+    assert "Change Password" in page.locator("#viewAccount").inner_text()
+    me = api(page, "/api/auth/me")["data"]
+    assert (me["theme"], me["language"]) == ("dark", "en")
+    page.reload()
+    page.wait_for_selector("#navProjects >> text=My Projects")
+    # geri al (diğer testler Türkçe metinleri kullanır)
+    page.click("#userChip")
+    page.locator('#pref-language [data-value="tr"]').click()
+    page.wait_for_selector("#navProjects >> text=Üzerimdeki Projeler")
+    page.locator('#pref-theme [data-value="light"]').click()
+    page.wait_for_function("document.documentElement.dataset.theme === 'light'")
+
+
+def test_people_bulk_delete(page):
+    page.click("#navPeople")
+    page.wait_for_selector(".person-row")
+    page.click("#peopleEditBtn")
+    for name in ["Ece Yıldız", "Emre Aydın"]:
+        page.locator(".person-row", has_text=name).locator(".person-check").check()
+    assert page.locator("#bulkDeleteBtn").inner_text().strip().endswith("(2)")
+    page.click("#bulkDeleteBtn")
+    page.locator(f"{MODAL} .btn-danger").click()
+    page.wait_for_selector(".person-row:has-text('Ece Yıldız')", state="detached")
+    assert page.locator(".person-row", has_text="Emre Aydın").count() == 0
+    # geri al
+    for name in ["Ece Yıldız", "Emre Aydın"]:
+        pid = next(p["id"] for p in api(page, "/api/people?include_inactive=1")["data"] if p["name"] == name)
+        assert api(page, f"/api/people/{pid}/activate", "POST", {})["status"] == 200
+
+
+def test_login_page_is_playful(anon_page):
+    pg = anon_page
+    assert pg.locator(".mini-board .mini-flyer").count() == 1
+    anim = pg.locator(".mini-flyer").evaluate("el => getComputedStyle(el).animationName")
+    assert anim == "fly"
+    pg.click("#tabRegister")
+    pg.fill("#regPassword", "Guclu1234!")
+    assert pg.locator("#pwMeter").get_attribute("data-score") in ("3", "4")

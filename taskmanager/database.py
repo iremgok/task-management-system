@@ -8,7 +8,7 @@ import click
 from flask import current_app, g
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 logger = logging.getLogger("taskmanager.database")
 
@@ -244,7 +244,74 @@ def _run_script(script):
     return run
 
 
-MIGRATIONS = ((1, _run_script(_MIGRATION_V2)), (2, _run_script(_MIGRATION_V3)), (3, _migrate_v4))
+# Sürüm 4 -> 5:
+#  * tasks: iş yükü puanına 0 eklenir, 'OTHER' (Diğer) etiketi + custom_tag (serbest etiket metni).
+#    SQLite CHECK kısıtını değiştiremediği için tablo verileri korunarak yeniden kurulur.
+#  * subtasks: assigned_person_id ve effort_points (alt göreve ayrı kişi ve daha düşük puan)
+#  * notes: note_date (takvimde görünen notlar)
+#  * people: language ('tr' / 'en') ve theme ('light' / 'dark') tercihleri
+#  * note_pages tablosu (schema.sql): serbest metin not sayfaları
+TASKS_V5_DDL = """
+CREATE TABLE tasks_v5 (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id         INTEGER NOT NULL REFERENCES projects(id),
+    title              TEXT    NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 150),
+    priority           TEXT    NOT NULL CHECK (priority IN ('Düşük', 'Orta', 'Yüksek')),
+    status             TEXT    NOT NULL DEFAULT 'Yapılacak'
+                       CHECK (status IN ('Yapılacak', 'Devam Ediyor', 'Tamamlandı')),
+    effort_points      INTEGER NOT NULL CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13)),
+    assigned_person_id INTEGER NULL REFERENCES people(id),
+    description        TEXT    NOT NULL DEFAULT '',
+    note               TEXT    NOT NULL DEFAULT '',
+    tag                TEXT    NOT NULL DEFAULT 'FEATURE'
+                       CHECK (tag IN ('FEATURE', 'FIX', 'BUG', 'IMPROVEMENT', 'RESEARCH', 'DOCUMENTATION', 'OTHER')),
+    custom_tag         TEXT    NULL CHECK (custom_tag IS NULL OR length(trim(custom_tag)) BETWEEN 1 AND 30),
+    due_date           TEXT    NULL CHECK (due_date IS NULL OR date(due_date) IS due_date),
+    task_number        INTEGER NOT NULL DEFAULT 0,
+    lead_person_id     INTEGER NULL REFERENCES people(id),
+    column_id          INTEGER NULL REFERENCES project_columns(id),
+    completed_at       TEXT    NULL
+)
+"""
+
+_V5_COLUMNS = [
+    ("subtasks", "assigned_person_id", "INTEGER NULL REFERENCES people(id)"),
+    ("subtasks", "effort_points", "INTEGER NOT NULL DEFAULT 0 CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13))"),
+    ("notes", "note_date", "TEXT NULL CHECK (note_date IS NULL OR date(note_date) IS note_date)"),
+    ("people", "language", "TEXT NOT NULL DEFAULT 'tr' CHECK (language IN ('tr', 'en'))"),
+    ("people", "theme", "TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark'))"),
+]
+
+
+def _columns(conn, table):
+    return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+
+
+def _migrate_v5(conn):
+    conn.execute("PRAGMA foreign_keys = OFF")  # tablo yeniden kurulurken (transaction dışında ayarlanmalı)
+    try:
+        conn.execute("BEGIN")
+        old = _columns(conn, "tasks")
+        conn.execute(TASKS_V5_DDL)
+        new = _columns(conn, "tasks_v5")
+        shared = ", ".join(c for c in new if c in old)
+        conn.execute(f"INSERT INTO tasks_v5 ({shared}) SELECT {shared} FROM tasks")
+        conn.execute("DROP TABLE tasks")
+        conn.execute("ALTER TABLE tasks_v5 RENAME TO tasks")
+        for table, column, ddl in _V5_COLUMNS:
+            if column not in _columns(conn, table):
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        for statement in _schema_statements():
+            conn.execute(statement)
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise sqlite3.IntegrityError(f"Yabancı anahtar hatası: {problems[:3]}")
+        conn.execute("COMMIT")
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
+MIGRATIONS = ((1, _run_script(_MIGRATION_V2)), (2, _run_script(_MIGRATION_V3)), (3, _migrate_v4), (4, _migrate_v5))
 
 
 def migrate(conn: sqlite3.Connection) -> None:

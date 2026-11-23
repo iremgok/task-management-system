@@ -43,7 +43,7 @@ def test_legacy_database_is_migrated(tmp_path):
     app = create_app({"TESTING": True, "DATABASE": str(path)})
 
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     # Görevler proje içinde #1'den numaralandı (global id 3 ve 4 olsalar da)
     assert conn.execute("SELECT id, task_number FROM tasks ORDER BY id").fetchall() == [(3, 1), (4, 2)]
@@ -95,7 +95,7 @@ def test_v2_database_is_migrated(tmp_path):
 
     create_app({"TESTING": True, "DATABASE": str(path)})
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert conn.execute("SELECT task_number FROM tasks ORDER BY id").fetchall() == [(1,), (2,)]
     conn.close()
 

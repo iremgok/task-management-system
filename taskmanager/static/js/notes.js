@@ -2,15 +2,18 @@
 import { Api } from "./api.js";
 import { LIMITS, NOTE_COLORS, NOTE_STATUSES } from "./constants.js";
 import { enableDragAndDrop } from "./dnd.js";
-import { collator, formatDateTime, h, icon, storage, trLower } from "./dom.js";
+import { collator, formatDate, formatDateTime, h, icon, storage, trLower } from "./dom.js";
 import { createFormErrors, field } from "./forms.js";
+import { createNotePad } from "./notepad.js";
 import { confirmDialog, createSelect, createSwatchPicker, openMenu, openModal, runAction, toast } from "./ui.js";
 
 const STATUS_ICON = { "Fikirler": "sticky-note", "Yapılacaklar": "list-todo", "Tamamlananlar": "check-circle" };
 const colorLabel = (v) => NOTE_COLORS.find((c) => c.value === v)?.label || v;
 
-export function mountNotes(root) {
+export function mountNotes(root, ctx = {}) {
   let notes = [];
+  let mainView = null;   // ana Notlar ekranının DOM'u (sayfa görünümünden dönünce tekrar kullanılır)
+  let pad = null;
   let view = storage.get("notesView") === "table" ? "table" : "kanban";
   let query = "";
   let sort = { key: "updated_at", dir: -1 };
@@ -23,18 +26,21 @@ export function mountNotes(root) {
   }, icon(v === "kanban" ? "columns" : "table", 15), v === "kanban" ? "Kanban" : "Tablo"));
   const body = h("div", { class: "notes-body" });
 
-  root.replaceChildren(
+  const padSlot = h("section", { class: "panel pad-panel", "aria-label": "Serbest not alanı" });
+  mainView = h("div", { class: "view" },
     h("div", { class: "page-head" },
       h("div", {}, h("h1", { class: "page-title" }, "Notlar"), h("p", { class: "page-sub", id: "notesSub" }, "")),
       h("div", { class: "page-actions" },
         h("button", { type: "button", class: "btn btn-primary", id: "newNoteBtn", onclick: () => openNoteModal(null) }, icon("plus", 16), "Yeni not")),
     ),
+    padSlot,
     h("div", { class: "notes-toolbar" },
       h("div", { class: "seg-tabs", role: "group", "aria-label": "Görünüm" }, viewBtns),
       h("div", { class: "input-icon" }, icon("search", 16), search),
     ),
     body,
   );
+  root.replaceChildren(mainView);
 
   enableDragAndDrop(body, {
     item: ".note-card",
@@ -43,20 +49,59 @@ export function mountNotes(root) {
     onDrop: (el, zone, index) => move(Number(el.dataset.id), zone.dataset.status, index),
   });
 
-  async function load() {
+  async function load(pageId = null) {
+    await pad?.flush?.();
+    if (pageId) { await showPage(pageId); return; }
+    if (root.firstChild !== mainView) root.replaceChildren(mainView);
     try {
-      notes = await Api.notes.list();
+      const [list, page] = await Promise.all([Api.notes.list(), Api.notePages.default()]);
+      notes = list;
+      pad = createNotePad({ content: page.content, id: "notePad", save: (content) => Api.notePages.update(page.id, { content }) });
+      padSlot.replaceChildren(pad.el);
       render();
     } catch (err) {
       toast(err.message, "error");
     }
   }
 
+  // Sidebar'daki not sayfası: başlık + serbest metin alanı
+  async function showPage(pageId) {
+    let page;
+    try { page = await Api.notePages.get(pageId); } catch (err) { toast(err.message, "error"); ctx.navigate?.("#/notes"); return; }
+    const title = h("input", { class: "page-title-input", id: "notePageTitle", type: "text", value: page.title, maxlength: "60", "aria-label": "Sayfa başlığı" });
+    pad = createNotePad({ content: page.content, id: "notePagePad", minHeight: 360,
+      save: (content) => Api.notePages.update(page.id, { content }) });
+    let lastTitle = page.title;
+    const saveTitle = async () => {
+      const value = title.value.trim();
+      if (!value) { title.value = lastTitle; return; }
+      if (value === lastTitle) return;
+      const r = await runAction(() => Api.notePages.update(page.id, { title: value }));
+      if (r.ok) { lastTitle = value; ctx.reloadPages?.(); }
+    };
+    title.addEventListener("blur", saveTitle);
+    title.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); title.blur(); } });
+    const remove = async () => {
+      const { confirmed } = await confirmDialog({ title: "Sayfayı sil", message: `"${lastTitle}" not sayfası silinecek.`,
+        confirmLabel: "Sayfayı sil", danger: true, onConfirm: () => Api.notePages.remove(page.id), success: "Not sayfası silindi." });
+      if (confirmed) { await ctx.reloadPages?.(); ctx.navigate?.("#/notes"); }
+    };
+    root.replaceChildren(h("div", { class: "view" },
+      h("div", { class: "page-head" },
+        h("div", { style: "min-width:0;flex:1" },
+          h("div", { class: "breadcrumb" }, h("a", { href: "#/notes" }, icon("sticky-note", 14), "Notlar"), icon("chevron-right", 14), "Not sayfası"),
+          title),
+        h("div", { class: "page-actions" },
+          h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "deleteNotePageBtn", onclick: remove }, icon("trash", 15), "Sayfayı sil"))),
+      h("section", { class: "panel pad-panel" }, pad.el)));
+    pad.area.focus();
+  }
+
   const visible = () => notes.filter((n) => !query || trLower(`${n.title} ${n.content}`).includes(query));
 
   function render() {
     viewBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
-    root.querySelector("#notesSub").textContent = notes.length ? `${notes.length} not · yalnızca siz görürsünüz` : "Fikirlerinizi ve yapılacaklarınızı not alın; yalnızca siz görürsünüz.";
+    mainView.querySelector("#notesSub").textContent = `${notes.length} not · Özel`;
     body.classList.toggle("is-table", view === "table");
     if (view === "kanban") renderKanban();
     else renderTable();
@@ -71,7 +116,9 @@ export function mountNotes(root) {
       h("button", { type: "button", class: "btn btn-ghost btn-xs note-menu", "aria-label": `${n.title} not işlemleri`, "aria-haspopup": "menu",
         onclick: (e) => noteMenu(n, e.currentTarget) }, icon("more", 16))),
     n.content ? h("p", { class: "note-content" }, n.content) : null,
-    h("div", { class: "note-foot" }, h("span", {}, formatDateTime(n.updated_at))),
+    h("div", { class: "note-foot" },
+      n.note_date ? h("span", { class: "note-date", title: "Takvimde" }, icon("calendar", 12), formatDate(n.note_date)) : null,
+      h("span", {}, formatDateTime(n.updated_at))),
     );
   }
 
@@ -162,13 +209,26 @@ export function mountNotes(root) {
   }
 
   function openNoteModal(note, status = NOTE_STATUSES[0]) {
+    openNoteEditor({ note, status, onSaved: load });
+  }
+
+  return { load };
+}
+
+/**
+ * Not oluşturma / düzenleme penceresi. Takvimden de kullanılır (date: takvim tarihi).
+ */
+export function openNoteEditor({ note = null, status = NOTE_STATUSES[0], date = null, onSaved } = {}) {
+  {
     const id = "note-form";
     const title = h("input", { id: `${id}-title`, class: "input", type: "text", autocomplete: "off", value: note?.title ?? "", placeholder: "Not başlığı" });
     const content = h("textarea", { id: `${id}-content`, class: "input", rows: "6", value: note?.content ?? "", placeholder: "Not içeriği…" });
     const color = createSwatchPicker({ colors: NOTE_COLORS, value: note?.color ?? "yellow", swatchClass: "note-swatch note", ariaLabel: "Not rengi" });
+    const noteDate = h("input", { id: `${id}-date`, class: "input", type: "date", value: note ? (note.note_date ?? "") : (date ?? "") });
     const form = h("form", { id, class: "form-stack", novalidate: true },
       field({ label: "Başlık", control: title, name: "title", required: true }),
       field({ label: "İçerik", control: content, name: "content" }),
+      field({ label: "Takvim tarihi", control: noteDate, name: "note_date", hint: "Tarih verilirse not takvimde de görünür" }),
       field({ label: "Renk", control: color.el, name: "color" }));
     const errors = createFormErrors(form);
     const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, note ? "Kaydet" : "Not ekle");
@@ -176,7 +236,7 @@ export function mountNotes(root) {
       footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), submit], initialFocus: title });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const data = { title: title.value.trim(), content: content.value.trim(), color: color.value };
+      const data = { title: title.value.trim(), content: content.value.trim(), color: color.value, note_date: noteDate.value || null };
       const errs = {};
       if (!data.title) errs.title = "Başlık boş olamaz.";
       else if (data.title.length > LIMITS.noteTitle) errs.title = `Başlık en fazla ${LIMITS.noteTitle} karakter olabilir.`;
@@ -185,9 +245,7 @@ export function mountNotes(root) {
       const r = await runAction(() => (note ? Api.notes.update(note.id, data) : Api.notes.create({ ...data, status })), {
         button: submit, errors, success: note ? "Not güncellendi." : "Not eklendi.",
       });
-      if (r.ok) { modal.close(); await load(); }
+      if (r.ok) { modal.close(); await onSaved?.(r.data); }
     });
   }
-
-  return { load };
 }

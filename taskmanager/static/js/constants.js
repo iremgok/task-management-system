@@ -10,8 +10,13 @@ export const DONE = "Tamamlandı";
 export const PRIORITIES = ["Düşük", "Orta", "Yüksek"];
 export const PRIORITY_KEY = { "Düşük": "low", "Orta": "mid", "Yüksek": "high" };
 
-export const EFFORT_POINTS = [1, 2, 3, 5, 8, 13];
-export const TAGS = ["FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION"];
+export const EFFORT_POINTS = [0, 1, 2, 3, 5, 8, 13];
+export const TAGS = ["FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION", "OTHER"];
+/** Etiketin görünen adı; "OTHER" = DİĞER (görevde serbest metinle yazılır). */
+export function tagLabel(tag, custom) {
+  if (tag === "OTHER") return custom ? custom.toLocaleUpperCase("tr-TR") : "DİĞER";
+  return tag;
+}
 
 export const LIMITS = {
   projectName: 100,

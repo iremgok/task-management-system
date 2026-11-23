@@ -153,7 +153,7 @@ def count_rows(table):
 
 
 # ------------------------------------------------------------------ people
-_PERSON_COLUMNS = ("id, name, email, phone, role, avatar_version, is_active, deactivated_at, "
+_PERSON_COLUMNS = ("id, name, email, phone, role, avatar_version, is_active, deactivated_at, language, theme, "
                    "(password_hash IS NOT NULL) AS has_account")
 
 
@@ -238,6 +238,12 @@ def set_avatar_version(person_id, version):
     db = get_db()
     with db:
         db.execute("UPDATE people SET avatar_version = ? WHERE id = ?", (version, person_id))
+
+
+def set_preferences(person_id, language, theme):
+    db = get_db()
+    with db:
+        db.execute("UPDATE people SET language = ?, theme = ? WHERE id = ?", (language, theme, person_id))
 
 
 def deactivate_person(person_id):
@@ -405,6 +411,15 @@ def get_column(column_id):
     ))
 
 
+def first_column(project_id):
+    cols = list_columns(project_id)
+    return cols[0] if cols else None
+
+
+def count_columns(project_id):
+    return get_db().execute("SELECT COUNT(*) FROM project_columns WHERE project_id = ?", (project_id,)).fetchone()[0]
+
+
 def default_column_id(project_id, status):
     row = get_db().execute(
         "SELECT id FROM project_columns WHERE project_id = ? AND status = ? AND is_default = 1", (project_id, status)
@@ -427,13 +442,27 @@ def update_column(column_id, name, color):
         db.execute("UPDATE project_columns SET name = ?, color = ? WHERE id = ?", (name, color, column_id))
 
 
-def delete_column(column_id, fallback_column_id):
-    """Özel sütunu siler; içindeki görevler aynı durumun varsayılan sütununa taşınır."""
+def delete_column(column, target):
+    """Sütunu siler; içindeki görevler hedef sütuna taşınır ve hedefin durumunu alır.
+
+    Silinen sütun bir durumun varsayılan sütunuysa, aynı durumdaki en eski sütun varsayılan olur.
+    """
     db = get_db()
     with db:
-        moved = db.execute("UPDATE tasks SET column_id = ? WHERE column_id = ?", (fallback_column_id, column_id)).rowcount
-        db.execute("DELETE FROM column_prefs WHERE column_id = ?", (column_id,))
-        db.execute("DELETE FROM project_columns WHERE id = ?", (column_id,))
+        moved = db.execute(
+            "UPDATE tasks SET column_id = ?, status = ?, "
+            "completed_at = CASE WHEN ? = 'Tamamlandı' THEN COALESCE(completed_at, datetime('now')) END "
+            "WHERE column_id = ?",
+            (target["id"], target["status"], target["status"], column["id"]),
+        ).rowcount
+        db.execute("DELETE FROM column_prefs WHERE column_id = ?", (column["id"],))
+        db.execute("DELETE FROM project_columns WHERE id = ?", (column["id"],))
+        if column["is_default"]:
+            db.execute(
+                "UPDATE project_columns SET is_default = 1 WHERE id = (SELECT id FROM project_columns "
+                "WHERE project_id = ? AND status = ? ORDER BY id LIMIT 1)",
+                (column["project_id"], column["status"]),
+            )
     return moved
 
 
@@ -450,7 +479,7 @@ def set_column_pref(person_id, column_id, collapsed):
 # ------------------------------------------------------------------- tasks
 _TASK_SELECT = """
     SELECT t.id, t.task_number, t.project_id, t.title, t.description, t.note, t.priority, t.status,
-           t.effort_points, t.tag, t.due_date, t.column_id, t.completed_at,
+           t.effort_points, t.tag, t.custom_tag, t.due_date, t.column_id, t.completed_at,
            t.assigned_person_id, a.name AS assigned_person_name, a.avatar_version AS assigned_avatar_version,
            t.lead_person_id, l.name AS lead_person_name, l.avatar_version AS lead_avatar_version,
            (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id)                 AS subtask_total,
@@ -461,7 +490,7 @@ _TASK_SELECT = """
 """
 
 TASK_EDITABLE_COLUMNS = (
-    "title", "description", "note", "priority", "effort_points", "tag", "due_date",
+    "title", "description", "note", "priority", "effort_points", "tag", "custom_tag", "due_date",
     "assigned_person_id", "lead_person_id",
 )
 
@@ -475,13 +504,19 @@ def get_task(task_id):
 
 
 def insert_task(project_id, title, priority, effort_points, assigned_person_id,
-                *, description="", note="", tag="FEATURE", due_date=None, status="Yapılacak", lead_person_id=None):
+                *, description="", note="", tag="FEATURE", due_date=None, status="Yapılacak", lead_person_id=None,
+                custom_tag=None):
     """Görevi, projenin sıradaki görev numarasıyla ve durumunun varsayılan sütununda ekler.
 
     Sayaç artırımı ve ekleme aynı transaction içindedir: UPDATE yazma kilidini aldığı için eşzamanlı
     iki istek aynı numarayı alamaz. Sayaç hiç azalmadığından silinen numaralar tekrar kullanılmaz.
     """
     db = get_db()
+    column_id = default_column_id(project_id, status)
+    if column_id is None:  # bu durumun sütunu silinmişse panonun ilk sütunu (görev o sütunun durumunu alır)
+        first = first_column(project_id)
+        if first is not None:
+            column_id, status = first["id"], first["status"]
     with db:
         number = db.execute(
             "UPDATE projects SET next_task_number = next_task_number + 1 WHERE id = ? RETURNING next_task_number - 1",
@@ -490,14 +525,13 @@ def insert_task(project_id, title, priority, effort_points, assigned_person_id,
         return db.execute(
             """
             INSERT INTO tasks (project_id, task_number, title, description, note, priority, status,
-                               effort_points, tag, due_date, assigned_person_id, lead_person_id, column_id,
+                               effort_points, tag, custom_tag, due_date, assigned_person_id, lead_person_id, column_id,
                                completed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    (SELECT id FROM project_columns WHERE project_id = ? AND status = ? AND is_default = 1),
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     CASE WHEN ? = 'Tamamlandı' THEN datetime('now') END)
             """,
             (project_id, number, title, description, note, priority, status,
-             effort_points, tag, due_date, assigned_person_id, lead_person_id, project_id, status, status),
+             effort_points, tag, custom_tag, due_date, assigned_person_id, lead_person_id, column_id, status),
         ).lastrowid
 
 
@@ -566,30 +600,37 @@ def project_stats(project_id, today):
 
 
 # ---------------------------------------------------------------- subtasks
+_SUBTASK_SELECT = """
+    SELECT s.id, s.task_id, s.title, s.is_done, s.created_at, s.completed_at, s.effort_points,
+           s.assigned_person_id, p.name AS assigned_person_name, p.avatar_version AS assigned_avatar_version
+      FROM subtasks s LEFT JOIN people p ON p.id = s.assigned_person_id
+"""
+
+
 def list_subtasks(task_id):
-    return _rows(get_db().execute(
-        "SELECT id, task_id, title, is_done, created_at, completed_at FROM subtasks WHERE task_id = ? ORDER BY id",
-        (task_id,),
-    ))
+    return _rows(get_db().execute(_SUBTASK_SELECT + " WHERE s.task_id = ? ORDER BY s.id", (task_id,)))
 
 
 def get_subtask(subtask_id):
-    return _one(get_db().execute("SELECT id, task_id, title, is_done FROM subtasks WHERE id = ?", (subtask_id,)))
+    return _one(get_db().execute(_SUBTASK_SELECT + " WHERE s.id = ?", (subtask_id,)))
 
 
-def insert_subtask(task_id, title):
+def insert_subtask(task_id, title, assigned_person_id=None, effort_points=0):
     db = get_db()
     with db:
-        return db.execute("INSERT INTO subtasks (task_id, title) VALUES (?, ?)", (task_id, title)).lastrowid
+        return db.execute(
+            "INSERT INTO subtasks (task_id, title, assigned_person_id, effort_points) VALUES (?, ?, ?, ?)",
+            (task_id, title, assigned_person_id, effort_points),
+        ).lastrowid
 
 
-def update_subtask(subtask_id, title, is_done):
+def update_subtask(subtask_id, title, is_done, assigned_person_id=None, effort_points=0):
     db = get_db()
     with db:
         db.execute(
             "UPDATE subtasks SET title = ?, completed_at = CASE WHEN ? = 1 THEN COALESCE(completed_at, datetime('now')) END, "
-            "is_done = ? WHERE id = ?",
-            (title, 1 if is_done else 0, 1 if is_done else 0, subtask_id),
+            "is_done = ?, assigned_person_id = ?, effort_points = ? WHERE id = ?",
+            (title, 1 if is_done else 0, 1 if is_done else 0, assigned_person_id, effort_points, subtask_id),
         )
 
 
@@ -647,7 +688,7 @@ def active_project_ids(person_id=None):
 
 
 # ------------------------------------------------------------------- notes
-_NOTE_COLUMNS = "id, owner_id, title, content, color, status, position, created_at, updated_at"
+_NOTE_COLUMNS = "id, owner_id, title, content, color, status, position, note_date, created_at, updated_at"
 
 
 def list_notes(owner_id):
@@ -662,25 +703,73 @@ def get_note(note_id):
     return _one(get_db().execute(f"SELECT {_NOTE_COLUMNS} FROM notes WHERE id = ?", (note_id,)))
 
 
-def insert_note(owner_id, title, content, color, status):
+def insert_note(owner_id, title, content, color, status, note_date=None):
     db = get_db()
     with db:
         position = db.execute(
             "SELECT COALESCE(MAX(position), -1) + 1 FROM notes WHERE owner_id = ? AND status = ?", (owner_id, status)
         ).fetchone()[0]
         return db.execute(
-            "INSERT INTO notes (owner_id, title, content, color, status, position) VALUES (?, ?, ?, ?, ?, ?)",
-            (owner_id, title, content, color, status, position),
+            "INSERT INTO notes (owner_id, title, content, color, status, position, note_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (owner_id, title, content, color, status, position, note_date),
         ).lastrowid
 
 
-def update_note(note_id, title, content, color):
+def update_note(note_id, title, content, color, note_date=None):
     db = get_db()
     with db:
         db.execute(
-            "UPDATE notes SET title = ?, content = ?, color = ?, updated_at = datetime('now') WHERE id = ?",
-            (title, content, color, note_id),
+            "UPDATE notes SET title = ?, content = ?, color = ?, note_date = ?, updated_at = datetime('now') WHERE id = ?",
+            (title, content, color, note_date, note_id),
         )
+
+
+# -------------------------------------------------------------- note pages
+_PAGE_COLUMNS = "id, owner_id, title, content, is_default, created_at, updated_at"
+
+
+def list_note_pages(owner_id):
+    return _rows(get_db().execute(
+        "SELECT id, owner_id, title, is_default, created_at, updated_at FROM note_pages "
+        "WHERE owner_id = ? AND is_default = 0 ORDER BY id", (owner_id,)))
+
+
+def get_note_page(page_id):
+    return _one(get_db().execute(f"SELECT {_PAGE_COLUMNS} FROM note_pages WHERE id = ?", (page_id,)))
+
+
+def default_note_page(owner_id):
+    db = get_db()
+    row = db.execute(f"SELECT {_PAGE_COLUMNS} FROM note_pages WHERE owner_id = ? AND is_default = 1", (owner_id,)).fetchone()
+    if row:
+        return dict(row)
+    with db:
+        db.execute("INSERT OR IGNORE INTO note_pages (owner_id, title, is_default) VALUES (?, 'Notlarım', 1)", (owner_id,))
+    return default_note_page(owner_id)
+
+
+def count_note_pages(owner_id):
+    return get_db().execute("SELECT COUNT(*) FROM note_pages WHERE owner_id = ?", (owner_id,)).fetchone()[0]
+
+
+def insert_note_page(owner_id, title, content=""):
+    db = get_db()
+    with db:
+        return db.execute("INSERT INTO note_pages (owner_id, title, content) VALUES (?, ?, ?)",
+                          (owner_id, title, content)).lastrowid
+
+
+def update_note_page(page_id, title, content):
+    db = get_db()
+    with db:
+        db.execute("UPDATE note_pages SET title = ?, content = ?, updated_at = datetime('now') WHERE id = ?",
+                   (title, content, page_id))
+
+
+def delete_note_page(page_id):
+    db = get_db()
+    with db:
+        db.execute("DELETE FROM note_pages WHERE id = ?", (page_id,))
 
 
 def move_note(note, status, index=None):

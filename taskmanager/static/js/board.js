@@ -5,7 +5,7 @@
 // * Kart yalnızca başlık, #numara, etiket ve atanan kişinin avatarını gösterir. Diğer tüm ayrıntılar
 //   kartın üzerine gelince (veya klavye odağında) açılan popup'tadır; tıklayınca düzenleme açılır.
 // * Sürükle-bırak dnd.js ile (fare, kalem ve dokunmatik). Klavye alternatifi: ⋯ menüsü.
-import { DONE, PRIORITY_KEY } from "./constants.js";
+import { DONE, PRIORITY_KEY, tagLabel } from "./constants.js";
 import { enableDragAndDrop } from "./dnd.js";
 import { avatar, dueInfo, formatDate, h, icon } from "./dom.js";
 import { attachPopover } from "./ui.js";
@@ -26,7 +26,7 @@ export function taskPreview(task, today, columnName) {
   return [
     h("div", { class: "tp-head" },
       h("span", { class: "card-id" }, `#${task.task_number}`),
-      h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, task.tag),
+      h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, tagLabel(task.tag, task.custom_tag)),
       h("span", { class: "tp-status" }, columnName || task.status),
     ),
     h("p", { class: "tp-title" }, task.title),
@@ -61,7 +61,7 @@ function taskCard(task, today, flashId) {
     h("div", { class: "card-main" },
       h("div", { class: "card-top" },
         h("span", { class: "card-id", title: "Görev numarası" }, `#${task.task_number}`),
-        h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, task.tag),
+        h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, tagLabel(task.tag, task.custom_tag)),
       ),
       h("p", { class: "card-title" }, task.title),
     ),

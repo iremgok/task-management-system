@@ -71,25 +71,27 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 | Alan | Neler var |
 |---|---|
 | Giriş / hesap | E-posta + şifre ile giriş, hesap oluşturma, anlaşılır hata mesajları, oturum süresi dolunca girişe yönlendirme, çıkış |
-| Hesabım | Sidebar'daki profil fotoğrafından açılır. Profil fotoğrafı; **Hesap Bilgisi** ve **Şifre Değiştir** sekmeleri; 2 adımlı onaylı **Hesaptan Çık** ve **Hesabı Sil** (pasif silme, şifre + onay metni) |
+| Hesabım | Sidebar'daki profil fotoğrafından açılır. Profil fotoğrafı; **Hesap Bilgisi** ve **Şifre Değiştir** sekmeleri; **Tema (Açık / Koyu)** ve **Dil (Türkçe / English)** anahtarları (hesaba kaydedilir); 2 adımlı onaylı **Hesaptan Çık** ve **Hesabı Sil** (pasif silme, şifre + onay metni) |
 | Üzerimdeki Projeler | Tamamlanma yüzdesine göre (yüksekten düşüğe) sıralı kartlar; üzerine gelince / ⓘ ile proje detayı ve tamamlanma yüzdesi |
 | Proje oluşturma | Ad, **tür**, **Proje Lideri**, **üyeler** ve **açıklama**; eklenen kişilere e-posta |
-| Proje içi | Mor **Düzenle** butonu (pasif silme dahil), kompakt üye listesi (tıklayınca istatistik + işlemler), **Kişi Ekle** ile kayıtlı kişiler arasından seçerek ekleme |
-| Görevler | Sade kart (başlık, #numara, etiket, avatar); üzerine gelince tüm ayrıntılar; tıklayınca düzenleme + **alt görevler** (ekle, tamamla, ilerleme) |
-| Kanban | Varsayılan 3 sütun + **özel sütunlar** (ekle, yeniden adlandır, renk, sil); **göz ikonu** ile sütunu daraltma (kullanıcıya özel); fare ve dokunmatik sürükle-bırak |
-| Notlar | Kişisel notlar; **Kanban** (Fikirler / Yapılacaklar / Tamamlananlar, sürükle-bırak) ve **Tablo** görünümü; 7 renk |
-| Takvim | Aylık görünüm + gün ajandası; toplantı/etkinlik oluşturma, proje üyelerini davet (e-posta), davete yanıt |
+| Proje içi | En sağda mor **Düzenle** butonu (**Projeyi Sil** = pasif silme dahil); üyeler yalnızca **profil fotoğrafıyla** (ad tooltip'te, tıklayınca istatistik + işlemler); üyeler alanının en sağındaki **+** ile kayıtlı kişiler arasından ekleme |
+| Görevler | Sade kart (başlık, #numara, etiket, avatar); üzerine gelince tüm ayrıntılar; iş yükü puanı **0, 1, 2, 3, 5, 8, 13**; **DİĞER** etiketi (serbest etiket adı); oluştururken ve düzenlerken **alt görevler** — her alt görev ayrı bir kişiye, ana görevden **düşük puanla** atanabilir |
+| Kanban | Varsayılan 3 sütun + **özel sütunlar**; tüm sütunlar (Yapılacak / Devam Ediyor / Tamamlandı dahil) yeniden adlandırılabilir, renklendirilebilir ve **silinebilir** (görevler seçilen sütuna taşınır; en az bir sütun kalır); **göz ikonu** ile daraltma; sürükle-bırak |
+| Notlar | Kanban'ın üstünde **serbest metin alanı** (madde / numaralı liste, boyutlandırılabilir, otomatik kayıt); kişisel not kartları (Kanban + Tablo, 7 renk, takvim tarihi); sidebar'da Notlar'ın yanındaki **+** ile yeni **not sayfaları** |
+| Takvim | Aylık görünüm + gün ajandası; **büyüt / küçült** (4 boyut); toplantı/etkinlik ve **takvime not**; **resmi tatil, dini bayram ve özel gün** ikonları; proje üyelerini davet (e-posta), davete yanıt |
 | Mesajlarım | Her proje için otomatik **proje grubu** + **birebir** mesajlar; okunmamış sayısı; 3 sn'de bir yeni mesaj yoklaması |
-| Kişiler | A–Z (Türkçe alfabe) liste; her kişide proje sayısı, açık görev, toplam puan; **Performans analizi** grafiği (tamamlanan görev, kazanılan puan, gecikme oranı; tablo görünümü) |
+| Kişiler | Üstte **Kişiler / Performans Analizi** sekmeleri. A–Z liste (proje sayısı, açık görev, toplam puan), **Tümü / Aktif / Pasif** filtresi; satırlarda işlem yok — üstteki **Düzenle** ile kişiye tıklayıp düzenleme (altta **Kişiyi Sil**) ve kutularla **toplu silme** (pasif). Performans grafiği: tamamlanan görev, kazanılan puan, gecikme oranı; tablo görünümü |
 | Bildirimler | Teslim tarihinden 1 gün önce hatırlatma; projeye eklenme/çıkarılma ve toplantı daveti e-postaları (gönderim kayıtları) |
-| Sidebar | İkon moduna daraltma + kenar tutamacıyla **genişlik ayarı** (sürükle, ok tuşları, çift tık = varsayılan); tercihler hatırlanır |
+| Sidebar | İkon moduna daraltma + kenar tutamacıyla **genişlik ayarı**; Notlar (not sayfaları) ve Projelerim listeleri soldaki okla **gizlenip gösterilir**; tercihler hatırlanır |
+| Giriş ekranı | Mor panel üzerinde canlı mini Kanban animasyonu (kart sütunlar arasında akar), şifre gücü göstergesi |
 
 ## İş Kuralları
 
 - **Proje adı** 1–100, **görev başlığı** 1–150 karakter; baştaki/sondaki boşluklar temizlenir, yalnızca boşluktan
   oluşan değerler reddedilir. Kontrol arayüzde, sunucuda ve veritabanı `CHECK` kısıtında yapılır.
-- **İş yükü puanı** saat değildir; yalnızca **1, 2, 3, 5, 8, 13** (arayüzde yalnızca bu seçenekler, sunucuda
-  doğrulama, veritabanında `CHECK`). 4, 6, 10 gibi değerler reddedilir.
+- **İş yükü puanı** saat değildir; yalnızca **0, 1, 2, 3, 5, 8, 13** (arayüzde yalnızca bu seçenekler, sunucuda
+  doğrulama, veritabanında `CHECK`). 4, 6, 10 gibi değerler reddedilir. Alt görevin puanı 0 veya ana görevin
+  puanından düşük olmalıdır.
 - **E-posta benzersizliği büyük/küçük harfe duyarlıdır:** `Ali@x.com` ve `ali@x.com` iki ayrı kayıttır
   (veritabanında BINARY karşılaştırmalı `UNIQUE`). Girişte e-posta birebir aynı yazımla kullanılmalıdır.
 - **Proje üyeliği:** `UNIQUE(project_id, person_id)`; aynı kişi bir projeye iki kez eklenemez, farklı projelerde
@@ -127,7 +129,7 @@ flask --app taskmanager send-reminders
 ## Testler
 
 ```bash
-pytest                       # 121 birim/API testi: iş kuralları, yetkilendirme, geçiş, bildirimler, v4 özellikleri
+pytest                       # 130 birim/API testi: iş kuralları, yetkilendirme, geçiş (v1 → v5), bildirimler, yeni özellikler
 ```
 
 Gerçek tarayıcıyla uçtan uca kabul testleri (sistemdeki Microsoft Edge kullanılır):
@@ -143,7 +145,9 @@ olmaması, görev silme, yürütücü seçimi, puan seçenekleri, karakter sın�
 üyelik, açık iş yükü, Kanban ve sürükle-bırak (fare + dokunmatik), #1'den başlayan numaralar, sidebar ve mobil
 görünümü kapsar. Sürüm 4 ile sidebar genişliği, tamamlanmaya göre sıralama, proje oluşturma/pasif silme,
 "Mobil Uygulama v2.0" üye ekleme/çıkarma, özel sütunlar, alt görevler, notlar, takvim, mesajlar, kişiler/performans
-ve 2 adımlı hesap silme testleri eklendi (toplam 28). Ekran görüntüleri `tests/e2e/screenshots/` klasörüne kaydedilir.
+ve 2 adımlı hesap silme testleri eklendi; sürüm 5 ile üye fotoğrafları, puan 0 / DİĞER etiketi / alt görev ataması,
+varsayılan sütun silme, not sayfaları, not alanı, takvim boyutu / notları / özel günler, tema ve dil, toplu kişi silme
+ve giriş ekranı testleri eklendi (toplam 37). Ekran görüntüleri `tests/e2e/screenshots/` klasörüne kaydedilir.
 
 ## Proje Yapısı
 
@@ -182,11 +186,15 @@ Tüm uç noktalar (giriş/kayıt hariç) oturum gerektirir (401). Durum değişt
 | PUT | `/api/me`, `/api/me/password` | Profil, şifre değiştirme |
 | POST / DELETE | `/api/me/avatar` | Profil fotoğrafı yükle / kaldır |
 | POST | `/api/me/delete` | Hesabı sil (pasif; `password` + `confirm: "HESABIMI SİL"`) |
+| PUT | `/api/me/preferences` | Dil (`tr`/`en`) ve tema (`light`/`dark`) |
+| GET / POST | `/api/note-pages`, GET `/api/note-pages/default` | Not sayfaları / yeni sayfa; Notlar ekranındaki metin alanı |
+| GET / PUT / DELETE | `/api/note-pages/<id>` | Not sayfası (başlık, içerik) |
+| POST | `/api/people/deactivate` | Toplu pasif silme (`person_ids`, yönetici) |
 | GET / POST | `/api/projects` (`?archived=1`) | Üyesi olunan projeler (tamamlanmaya göre sıralı) / yeni proje (tür, lider, üyeler, açıklama) |
 | GET / PUT | `/api/projects/<id>` | Proje / düzenle (yönetici yetkisi olan) |
 | POST | `/api/projects/<id>/archive`, `/restore` | Pasif sil / geri al |
 | POST | `/api/projects/<id>/columns` | Özel sütun ekle |
-| PUT / DELETE | `/api/columns/<id>` | Sütun adı/rengi / özel sütunu sil |
+| PUT / DELETE | `/api/columns/<id>` (`?target=<sütun>`) | Sütun adı/rengi / sütunu sil (görevler hedef sütuna taşınır) |
 | PUT | `/api/columns/<id>/collapsed` | Göz ikonu (kullanıcıya özel daraltma) |
 | GET / POST | `/api/people` (`?include_inactive=1`) | Kişiler (A–Z, istatistiklerle) / yeni kullanıcı (yönetici) |
 | PUT | `/api/people/<id>` | Kullanıcıyı düzenle (yönetici) |

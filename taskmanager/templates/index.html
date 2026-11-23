@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#F8FAFC">
   <title>{{ app_name }}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <script>try{var d=document.documentElement;d.dataset.theme=localStorage.getItem("taskmanager.theme")||"light";d.lang=localStorage.getItem("taskmanager.language")||"tr";}catch(e){}</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -33,6 +34,7 @@
 
         <div class="nav-section">
           <div class="nav-section-head">
+            <span id="projectsToggleSlot" class="nav-toggle-slot"></span>
             <span class="nav-section-title">Projelerim</span>
             <button type="button" id="newProjectBtn" class="btn btn-ghost btn-xs nav-add" aria-label="Yeni proje" data-tooltip="Yeni proje" data-tooltip-placement="right">
               <span data-icon="plus" data-size="16"></span>
@@ -116,10 +118,12 @@
             <div class="page-title-row">
               <h1 class="page-title" id="projectTitle"></h1>
               <span class="role-pill" id="projectRole"></span>
-              <button type="button" class="btn btn-primary btn-sm btn-edit" id="editProjectBtn" hidden>Düzenle</button>
             </div>
             <p class="page-meta" id="projectMeta"></p>
             <p class="page-desc" id="projectDesc" hidden></p>
+          </div>
+          <div class="page-actions page-actions-top">
+            <button type="button" class="btn btn-primary btn-sm btn-edit" id="editProjectBtn" hidden>Düzenle</button>
           </div>
         </div>
 
@@ -133,6 +137,10 @@
             <span class="count-badge" id="memberCount">0</span>
           </div>
           <div class="member-list" id="memberList"></div>
+          <button type="button" class="member-add-btn" id="toggleMemberAdd" aria-expanded="false" aria-controls="memberAddCollapse"
+                  aria-label="Projeye kişi ekle" data-tooltip="Kişi ekle" hidden>
+            <span data-icon="plus" data-size="18"></span>
+          </button>
         </section>
 
         <!-- Görevler -->
@@ -151,9 +159,6 @@
               <button type="button" class="btn btn-ghost btn-sm" id="clearFilters" hidden><span data-icon="x" data-size="15"></span> Temizle</button>
             </div>
             <div class="section-actions">
-              <button type="button" class="btn btn-secondary btn-sm" id="toggleMemberAdd" aria-expanded="false" aria-controls="memberAddCollapse" hidden>
-                <span data-icon="user-plus" data-size="16"></span><span class="btn-label">Kişi Ekle</span>
-              </button>
               <button type="button" class="btn btn-primary btn-sm toggle-form" id="toggleTaskForm" aria-expanded="false" aria-controls="taskFormCollapse" data-tooltip="Yeni görev ekle">
                 <span data-icon="plus" data-size="17"></span><span class="btn-label">Yeni görev</span>
               </button>

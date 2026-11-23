@@ -24,8 +24,10 @@ from . import repository as repo
 
 PRIORITIES = ("Düşük", "Orta", "Yüksek")
 STATUSES = ("Yapılacak", "Devam Ediyor", "Tamamlandı")
-EFFORT_POINTS = (1, 2, 3, 5, 8, 13)
-TAGS = ("FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION")
+EFFORT_POINTS = (0, 1, 2, 3, 5, 8, 13)
+TAGS = ("FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION", "OTHER")
+LANGUAGES = ("tr", "en")
+THEMES = ("light", "dark")
 PROJECT_ROLES = (repo.LEAD, repo.MEMBER)
 SYSTEM_ROLES = ("admin", "member")
 PROJECT_TYPES = ("Yazılım", "Web", "Mobil", "Tasarım", "Pazarlama", "Araştırma", "Operasyon", "Diğer")
@@ -40,6 +42,9 @@ TASK_TITLE_MAX = 150
 TASK_DESCRIPTION_MAX = 2000
 TASK_NOTE_MAX = 1000
 SUBTASK_TITLE_MAX = 150
+CUSTOM_TAG_MAX = 30
+NOTE_PAGE_TITLE_MAX = 60
+NOTE_PAGE_CONTENT_MAX = 20000
 COLUMN_NAME_MAX = 40
 PERSON_NAME_MAX = 100
 EMAIL_MAX = 254
@@ -460,6 +465,24 @@ def activate_person(person_id, user):
     return repo.get_person(person_id)
 
 
+def deactivate_people(payload, user):
+    """Yönetici: birden fazla kişiyi tek seferde pasife alır. Önce tümü doğrulanır, sonra uygulanır."""
+    require_admin(user)
+    ids = parse_id_list(payload.get("person_ids"), "Kişiler", "person_ids")
+    if not ids:
+        raise ServiceError("Pasife alınacak en az bir kişi seçin.", field="person_ids")
+    if user["id"] in ids:
+        raise ServiceError("Kendi hesabınızı Hesabım > Hesabı Sil ile kapatabilirsiniz.", field="person_ids")
+    people = [require_person(pid) for pid in ids]
+    admins_left = repo.count_admins() - sum(1 for p in people if p["is_active"] and p["role"] == "admin" and p["has_account"])
+    if admins_left < 1:
+        raise ServiceError("Sistemde en az bir aktif yönetici kalmalıdır.", 409, field="person_ids")
+    for p in people:
+        if p["is_active"]:
+            repo.deactivate_person(p["id"])
+    return {"deactivated": [p["id"] for p in people if p["is_active"]]}
+
+
 def performance(user):
     """Kişi performansı: yönetici tüm aktif projeleri, diğer kullanıcılar üyesi oldukları projeleri görür."""
     project_ids = repo.active_project_ids(None if is_admin(user) else user["id"])
@@ -492,6 +515,14 @@ def change_password(user, payload):
     if verify_password(state["password_hash"], new_password):
         raise ServiceError("Yeni şifre mevcut şifreden farklı olmalıdır.", field="new_password")
     return repo.set_password(user["id"], hash_password(new_password))
+
+
+def set_preferences(user, payload):
+    """Hesabım: dil (tr/en) ve tema (light/dark)."""
+    language = parse_choice(payload.get("language", user.get("language", "tr")), LANGUAGES, "Dil", "language")
+    theme = parse_choice(payload.get("theme", user.get("theme", "light")), THEMES, "Tema", "theme")
+    repo.set_preferences(user["id"], language, theme)
+    return repo.get_person(user["id"])
 
 
 DELETE_CONFIRM_TEXT = "HESABIMI SİL"
@@ -659,12 +690,25 @@ def update_column(column_id, payload, user):
     return repo.get_column(column_id)
 
 
-def delete_column(column_id, user):
+def delete_column(column_id, user, payload=None):
+    """Sütunu siler (varsayılan sütunlar dahil). Panoda en az bir sütun kalmalıdır.
+
+    İçindeki görevler hedef sütuna taşınır (target_column_id; verilmezse aynı durumdaki başka bir sütun,
+    o da yoksa panonun ilk sütunu) ve hedef sütunun durumunu alır.
+    """
     column = _require_column(column_id, user)
-    if column["is_default"]:
-        raise ServiceError("Varsayılan sütunlar (Yapılacak, Devam Ediyor, Tamamlandı) silinemez; adını ve rengini değiştirebilirsiniz.")
-    moved = repo.delete_column(column_id, repo.default_column_id(column["project_id"], column["status"]))
-    return {"column": column, "moved_tasks": moved}
+    columns = [c for c in repo.list_columns(column["project_id"]) if c["id"] != column_id]
+    if not columns:
+        raise ServiceError("Panoda en az bir sütun kalmalıdır.")
+    target_id = parse_optional_id((payload or {}).get("target_column_id"), "Hedef sütun", "target_column_id")
+    if target_id is not None:
+        target = next((c for c in columns if c["id"] == target_id), None)
+        if target is None:
+            raise ServiceError("Hedef sütun bu projede bulunamadı.", field="target_column_id")
+    else:
+        target = next((c for c in columns if c["status"] == column["status"]), columns[0])
+    moved = repo.delete_column(column, target)
+    return {"column": column, "moved_tasks": moved, "target": target}
 
 
 def set_column_collapsed(column_id, payload, user):
@@ -675,7 +719,7 @@ def set_column_collapsed(column_id, payload, user):
 
 
 # ------------------------------------------------------------------- tasks
-_TASK_DEFAULTS = {"description": "", "note": "", "tag": "FEATURE", "due_date": None,
+_TASK_DEFAULTS = {"description": "", "note": "", "tag": "FEATURE", "custom_tag": None, "due_date": None,
                   "assigned_person_id": None, "lead_person_id": None}
 
 
@@ -700,6 +744,8 @@ def _clean_task_fields(project_id, data):
         "note": clean_text(data.get("note"), "Görev notu", TASK_NOTE_MAX, field="note", required=False),
         "priority": priority,
         "tag": tag,
+        "custom_tag": (clean_text(data.get("custom_tag"), "Diğer etiketi", CUSTOM_TAG_MAX, field="custom_tag")
+                       if tag == "OTHER" else None),
         "effort_points": parse_effort(data.get("effort_points")),
         "due_date": parse_due_date(data.get("due_date")),
         "assigned_person_id": parse_optional_id(data.get("assigned_person_id"), "Atanan kişi", "assigned_person_id"),
@@ -711,18 +757,25 @@ def _clean_task_fields(project_id, data):
 
 
 def create_task(project_id, payload, user):
+    """Görev (ve isteğe bağlı alt görevleri) oluşturur. Alt görevler görevle birlikte doğrulanır."""
     require_member(project_id, user)
     fields = _clean_task_fields(project_id, {**_TASK_DEFAULTS, **payload})
     _ensure_not_past(fields["due_date"])
+    raw_subtasks = payload.get("subtasks") or []
+    if not isinstance(raw_subtasks, list) or len(raw_subtasks) > 50:
+        raise ServiceError("Alt görevler en fazla 50 öğelik bir liste olmalıdır.", field="subtasks")
+    subtasks = [_clean_subtask(project_id, fields["effort_points"], s if isinstance(s, dict) else {}) for s in raw_subtasks]
     try:
         # Yeni görev her zaman 'Yapılacak' durumunda başlar; istemcinin gönderdiği durum yok sayılır.
         task_id = repo.insert_task(
             project_id, fields["title"], fields["priority"], fields["effort_points"], fields["assigned_person_id"],
-            description=fields["description"], note=fields["note"], tag=fields["tag"],
+            description=fields["description"], note=fields["note"], tag=fields["tag"], custom_tag=fields["custom_tag"],
             due_date=fields["due_date"], lead_person_id=fields["lead_person_id"],
         )
     except sqlite3.IntegrityError as exc:
         raise ServiceError(f"Görev kaydedilemedi: {exc}")
+    for s in subtasks:
+        repo.insert_subtask(task_id, s["title"], s["assigned_person_id"], s["effort_points"])
     return repo.get_task(task_id)
 
 
@@ -759,7 +812,10 @@ def _set_status(task, status):
         raise ServiceError("Durum 'Yapılacak', 'Devam Ediyor' veya 'Tamamlandı' olmalıdır.", field="status")
     if task["status"] == status and task["column_id"] is not None:
         return
-    repo.move_task(task["id"], status, repo.default_column_id(task["project_id"], status))
+    column_id = repo.default_column_id(task["project_id"], status)
+    if column_id is None:
+        raise ServiceError(f"Panoda '{status}' durumunda bir sütun yok. Önce bu durumda bir sütun ekleyin.", field="status")
+    repo.move_task(task["id"], status, column_id)
 
 
 def update_task_status(task_id, payload, user):
@@ -795,12 +851,36 @@ def list_subtasks(task_id, user):
     return repo.list_subtasks(task_id)
 
 
+def _clean_subtask(project_id, parent_points, data, current=None):
+    """Alt görev: başlık, (isteğe bağlı) projenin bir üyesine atama ve ana görevden DÜŞÜK puan (0 her zaman serbest).
+
+    current verilirse (kısmi güncelleme) yalnızca data'da gönderilen alanlar doğrulanır; diğerleri aynen kalır.
+    """
+    current = current or {"title": None, "assigned_person_id": None, "effort_points": 0}
+    out = {k: current[k] for k in ("title", "assigned_person_id", "effort_points")}
+    if "title" in data or out["title"] is None:
+        out["title"] = clean_text(data.get("title"), "Alt görev", SUBTASK_TITLE_MAX, field="title")
+    if "assigned_person_id" in data:
+        assignee = parse_optional_id(data.get("assigned_person_id"), "Alt görev sorumlusu", "assigned_person_id")
+        if assignee is not None and not repo.is_member(project_id, assignee):
+            raise ServiceError("Alt görev yalnızca projenin üyelerinden birine atanabilir.", field="assigned_person_id")
+        out["assigned_person_id"] = assignee
+    if "effort_points" in data:
+        points = data.get("effort_points")
+        points = 0 if points in (None, "") else parse_effort(points)
+        if points and points >= parent_points:
+            raise ServiceError(f"Alt görevin puanı ana görevin puanından ({parent_points}) düşük olmalıdır.",
+                               field="effort_points")
+        out["effort_points"] = points
+    return out
+
+
 def create_subtask(task_id, payload, user):
-    require_task(task_id, user)
-    title = clean_text(payload.get("title"), "Alt görev", SUBTASK_TITLE_MAX, field="title")
+    task = require_task(task_id, user)
+    fields = _clean_subtask(task["project_id"], task["effort_points"], payload)
     if len(repo.list_subtasks(task_id)) >= 50:
         raise ServiceError("Bir göreve en fazla 50 alt görev eklenebilir.", field="title")
-    subtask_id = repo.insert_subtask(task_id, title)
+    subtask_id = repo.insert_subtask(task_id, fields["title"], fields["assigned_person_id"], fields["effort_points"])
     return repo.get_subtask(subtask_id)
 
 
@@ -814,9 +894,10 @@ def _require_subtask(subtask_id, user):
 
 def update_subtask(subtask_id, payload, user):
     subtask = _require_subtask(subtask_id, user)
-    title = clean_text(payload.get("title", subtask["title"]), "Alt görev", SUBTASK_TITLE_MAX, field="title")
+    task = repo.get_task(subtask["task_id"])
+    fields = _clean_subtask(task["project_id"], task["effort_points"], payload, subtask)
     is_done = parse_bool(payload.get("is_done", bool(subtask["is_done"])), "is_done", "is_done")
-    repo.update_subtask(subtask_id, title, is_done)
+    repo.update_subtask(subtask_id, fields["title"], is_done, fields["assigned_person_id"], fields["effort_points"])
     return repo.get_subtask(subtask_id)
 
 
@@ -875,7 +956,12 @@ def _clean_note(payload, current=None):
     content = clean_text(payload.get("content", current.get("content", "")), "Not içeriği", NOTE_CONTENT_MAX,
                          field="content", required=False)
     color = parse_choice(payload.get("color", current.get("color", "yellow")), NOTE_COLORS, "Not rengi", "color")
-    return title, content, color
+    raw_date = payload.get("note_date", current.get("note_date"))
+    try:
+        note_date = parse_due_date(raw_date)
+    except ServiceError:
+        raise ServiceError("Takvim tarihi geçerli bir tarih olmalıdır (YYYY-AA-GG).", field="note_date")
+    return title, content, color, note_date
 
 
 def list_notes(user):
@@ -883,17 +969,17 @@ def list_notes(user):
 
 
 def create_note(payload, user):
-    title, content, color = _clean_note(payload)
+    title, content, color, note_date = _clean_note(payload)
     status = parse_choice(payload.get("status", NOTE_STATUSES[0]), NOTE_STATUSES, "Not sütunu", "status")
     if len(repo.list_notes(user["id"])) >= 500:
         raise ServiceError("En fazla 500 not oluşturabilirsiniz.")
-    return repo.get_note(repo.insert_note(user["id"], title, content, color, status))
+    return repo.get_note(repo.insert_note(user["id"], title, content, color, status, note_date))
 
 
 def update_note(note_id, payload, user):
     note = _require_note(note_id, user)
-    title, content, color = _clean_note(payload, note)
-    repo.update_note(note_id, title, content, color)
+    title, content, color, note_date = _clean_note(payload, note)
+    repo.update_note(note_id, title, content, color, note_date)
     if "status" in payload and payload["status"] != note["status"]:
         move_note(note_id, {"status": payload["status"]}, user)
     return repo.get_note(note_id)
@@ -913,6 +999,53 @@ def delete_note(note_id, user):
     note = _require_note(note_id, user)
     repo.delete_note(note_id)
     return note
+
+
+# -------------------------------------------------------------- note pages
+def _require_page(page_id, user):
+    page = repo.get_note_page(page_id)
+    if page is None or page["owner_id"] != user["id"]:
+        raise ServiceError("Not sayfası bulunamadı.", 404)
+    return page
+
+
+def list_note_pages(user):
+    return repo.list_note_pages(user["id"])
+
+
+def default_note_page(user):
+    return repo.default_note_page(user["id"])
+
+
+def get_note_page(page_id, user):
+    return _require_page(page_id, user)
+
+
+def create_note_page(payload, user):
+    title = clean_text(payload.get("title") or "Yeni not", "Sayfa başlığı", NOTE_PAGE_TITLE_MAX, field="title")
+    if repo.count_note_pages(user["id"]) >= 100:
+        raise ServiceError("En fazla 100 not sayfası oluşturabilirsiniz.")
+    return repo.get_note_page(repo.insert_note_page(user["id"], title))
+
+
+def update_note_page(page_id, payload, user):
+    page = _require_page(page_id, user)
+    title = clean_text(payload.get("title", page["title"]), "Sayfa başlığı", NOTE_PAGE_TITLE_MAX, field="title")
+    content = payload.get("content", page["content"])
+    if not isinstance(content, str):
+        raise ServiceError("İçerik metin olmalıdır.", field="content")
+    if len(content) > NOTE_PAGE_CONTENT_MAX:
+        raise ServiceError(f"İçerik en fazla {NOTE_PAGE_CONTENT_MAX} karakter olabilir.", field="content")
+    repo.update_note_page(page_id, title, content)
+    return repo.get_note_page(page_id)
+
+
+def delete_note_page(page_id, user):
+    page = _require_page(page_id, user)
+    if page["is_default"]:
+        raise ServiceError("Notlar ekranındaki ana metin alanı silinemez; içeriğini temizleyebilirsiniz.")
+    repo.delete_note_page(page_id)
+    return page
 
 
 # ------------------------------------------------------------------ events

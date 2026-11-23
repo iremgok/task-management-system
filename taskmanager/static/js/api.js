@@ -59,6 +59,15 @@ export const Api = {
     },
     removeAvatar: () => del("/api/me/avatar"),
     remove: (data) => post("/api/me/delete", data),
+    preferences: (data) => put("/api/me/preferences", data),
+  },
+  notePages: {
+    list: () => get("/api/note-pages"),
+    default: () => get("/api/note-pages/default"),
+    get: (id) => get(`/api/note-pages/${id}`),
+    create: (data) => post("/api/note-pages", data),
+    update: (id, data) => put(`/api/note-pages/${id}`, data),
+    remove: (id) => del(`/api/note-pages/${id}`),
   },
   projects: {
     list: ({ archived = false } = {}) => get(`/api/projects${archived ? "?archived=1" : ""}`),
@@ -70,7 +79,7 @@ export const Api = {
   columns: {
     create: (projectId, data) => post(`/api/projects/${projectId}/columns`, data),
     update: (id, data) => put(`/api/columns/${id}`, data),
-    remove: (id) => del(`/api/columns/${id}`),
+    remove: (id, target) => del(`/api/columns/${id}${target ? `?target=${target}` : ""}`),
     setCollapsed: (id, collapsed) => put(`/api/columns/${id}/collapsed`, { collapsed }),
   },
   people: {
@@ -78,6 +87,7 @@ export const Api = {
     create: (data) => post("/api/people", data),
     update: (id, data) => put(`/api/people/${id}`, data),
     deactivate: (id) => post(`/api/people/${id}/deactivate`, {}),
+    deactivateMany: (ids) => post("/api/people/deactivate", { person_ids: ids }),
     activate: (id) => post(`/api/people/${id}/activate`, {}),
     performance: () => get("/api/performance"),
   },

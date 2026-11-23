@@ -222,9 +222,8 @@ def test_custom_columns_rename_color_collapse_move_delete(app, client, setup):
     order = [c["name"] for c in client.get(f"/api/projects/{pid}/tasks").get_json()["columns"]]
     assert order == ["Yapılacak", "Devam Ediyor", "Test", "Tamamlandı"]
 
-    # Varsayılan sütun yeniden adlandırılabilir/renklendirilebilir ama silinemez
+    # Varsayılan sütun yeniden adlandırılabilir/renklendirilebilir (silme: test_default_columns_can_be_deleted)
     assert client.put(f"/api/columns/{doing['id']}", json={"name": "Yapılıyor", "color": "#FEF3C7"}).get_json()["name"] == "Yapılıyor"
-    assert client.delete(f"/api/columns/{doing['id']}").status_code == 400
 
     # Üye sütun yönetemez ama kendi görünümünde daraltabilir (kullanıcıya özel)
     mehmet = login(app, "mehmet@example.com")

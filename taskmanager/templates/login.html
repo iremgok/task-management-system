@@ -6,22 +6,40 @@
   <meta name="theme-color" content="#f5f6fa">
   <title>Giriş · {{ app_name }}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <script>try{var d=document.documentElement;d.dataset.theme=localStorage.getItem("taskmanager.theme")||"light";d.lang=localStorage.getItem("taskmanager.language")||"tr";}catch(e){}</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="auth-body">
 <div class="auth">
   <aside class="auth-brand" aria-hidden="true">
     <div class="auth-brand-inner">
-      <div class="brand brand-lg">
+      <div class="brand brand-lg brand-on-dark">
         <img class="brand-mark" src="{{ url_for('static', filename='img/logo.svg') }}" width="40" height="40" alt="">
         <span class="brand-name">Task<span>Flow</span></span>
       </div>
-      <h1 class="auth-tagline">Ekibinizin işi, tek bir akışta.</h1>
-      <p class="auth-lead">Projeleri planlayın, görevleri Kanban panosunda takip edin, iş yükünü dengeli dağıtın.</p>
+      <h1 class="auth-tagline">İşleri akışa bırakın.</h1>
+      <p class="auth-lead">Planlayın, sürükleyin, bitirin. Ekibiniz her kartın nerede olduğunu bilsin.</p>
+
+      <!-- Canlı mini pano: bir kart Yapılacak'tan Tamamlandı'ya akar -->
+      <div class="mini-board">
+        <div class="mini-col"><span class="mini-col-title">Yapılacak</span>
+          <div class="mini-card"><i class="mini-tag t-feature"></i><b></b><b class="short"></b><span class="mini-av" style="--c:#F59E0B">EY</span></div>
+          <div class="mini-card"><i class="mini-tag t-bug"></i><b></b><span class="mini-av" style="--c:#0EA5E9">CÖ</span></div>
+        </div>
+        <div class="mini-col"><span class="mini-col-title">Devam Ediyor</span>
+          <div class="mini-card"><i class="mini-tag t-research"></i><b></b><b class="short"></b><span class="mini-av" style="--c:#EC4899">ZK</span></div>
+        </div>
+        <div class="mini-col mini-col-done"><span class="mini-col-title">Tamamlandı</span>
+          <div class="mini-card is-done"><i class="mini-tag t-fix"></i><b></b><span class="mini-av" style="--c:#10B981">MD</span></div>
+        </div>
+        <div class="mini-card mini-flyer"><i class="mini-tag t-feature"></i><b></b><b class="short"></b><span class="mini-av" style="--c:#7C3AED">AY</span><span class="mini-check">✓</span></div>
+        <span class="mini-confetti c1"></span><span class="mini-confetti c2"></span><span class="mini-confetti c3"></span><span class="mini-confetti c4"></span>
+      </div>
+
       <ul class="auth-points">
-        <li><span data-icon="kanban" data-size="18"></span> Sürükle-bırak Kanban panosu</li>
-        <li><span data-icon="users" data-size="18"></span> Proje yürütücüleri ve üye rolleri</li>
-        <li><span data-icon="bell" data-size="18"></span> Teslim tarihinden önce e-posta hatırlatması</li>
+        <li><span data-icon="kanban" data-size="18"></span> Sürükle-bırak pano, özel sütunlar</li>
+        <li><span data-icon="message" data-size="18"></span> Proje grupları ve birebir mesajlar</li>
+        <li><span data-icon="calendar" data-size="18"></span> Takvim, notlar ve hatırlatmalar</li>
       </ul>
     </div>
   </aside>
@@ -43,8 +61,8 @@
       <!-- Giriş -->
       <form id="loginForm" class="form-stack" novalidate role="tabpanel" aria-labelledby="tabLogin">
         <div>
-          <h2 class="auth-title">Tekrar hoş geldiniz</h2>
-          <p class="auth-sub">Hesabınıza giriş yapın.</p>
+          <h2 class="auth-title">Tekrar hoş geldiniz <span class="wave" aria-hidden="true">👋</span></h2>
+          <p class="auth-sub">Kaldığınız yerden devam edin.</p>
         </div>
         <div class="field" data-field="email">
           <label class="field-label" for="loginEmail">E-posta</label>
@@ -63,8 +81,8 @@
       <!-- Kayıt -->
       <form id="registerForm" class="form-stack" novalidate role="tabpanel" aria-labelledby="tabRegister" hidden>
         <div>
-          <h2 class="auth-title">Yeni hesap oluşturun</h2>
-          <p class="auth-sub">Hesabınızla üyesi olduğunuz projeleri görüntüleyebilirsiniz.</p>
+          <h2 class="auth-title">Aramıza katılın <span class="wave" aria-hidden="true">✨</span></h2>
+          <p class="auth-sub">Bir dakikada hesabınızı oluşturun, ekibinize katılın.</p>
         </div>
         <div class="field" data-field="name">
           <label class="field-label" for="regName">Ad Soyad<span class="req">*</span></label>
@@ -85,7 +103,8 @@
         <div class="field" data-field="password">
           <label class="field-label" for="regPassword">Şifre<span class="req">*</span></label>
           <div id="regPasswordSlot"></div>
-          <div class="field-hint">En az 8 karakter; en az bir harf ve bir rakam.</div>
+          <div class="pw-meter" id="pwMeter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="field-hint" id="pwHint">En az 8 karakter; en az bir harf ve bir rakam.</div>
           <div class="field-error" role="alert"></div>
         </div>
         <div class="field" data-field="password_confirm">

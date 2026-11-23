@@ -59,7 +59,7 @@ export function validateTask(data, { today, originalDue } = {}) {
   else if (data.title.length > LIMITS.taskTitle) errors.title = `Görev başlığı en fazla ${LIMITS.taskTitle} karakter olabilir.`;
   if (data.description.length > LIMITS.description) errors.description = `Açıklama en fazla ${LIMITS.description} karakter olabilir.`;
   if (data.note.length > LIMITS.note) errors.note = `Not en fazla ${LIMITS.note} karakter olabilir.`;
-  if (!EFFORT_POINTS.includes(data.effort_points)) errors.effort_points = "Puan 1, 2, 3, 5, 8 veya 13 olmalıdır.";
+  if (!EFFORT_POINTS.includes(data.effort_points)) errors.effort_points = "Puan 0, 1, 2, 3, 5, 8 veya 13 olmalıdır.";
   if (!PRIORITIES.includes(data.priority)) errors.priority = "Önem derecesi seçiniz.";
   if (!TAGS.includes(data.tag)) errors.tag = "Bir etiket seçiniz.";
   if (data.due_date) {
