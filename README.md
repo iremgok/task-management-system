@@ -35,8 +35,11 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 
 - **Boş** bir veritabanıyla ilk açılışta otomatik yüklenir: 10 kullanıcı, 3 proje, 26 görev; görevler üç
   duruma, farklı etiketlere, atanmış/atanmamış ve yaklaşan/geçmiş teslim tarihlerine dağıtılmıştır.
+- Örnek veriler ayrıca notlar, toplantılar, proje grubu / birebir mesajlar, alt görevler ve özel pano
+  sütunları ("Test", "İncele") içerir.
 - `python seed.py` — örnek verileri **mevcut verileri silmeden** ekler (aynı e-postalı kişi varsa yenisini
-  oluşturmaz). Demo yalnızca bir kez yüklenir.
+  oluşturmaz). Demo yalnızca bir kez yüklenir; demo daha önce yüklenmişse yalnızca yeni özelliklerin örnek
+  verileri eklenir.
 - `python seed.py --reset` — mevcut veritabanını `instance/taskmanager.backup-<tarih>.sqlite3` olarak
   yedekler ve sıfırdan örnek verilerle oluşturur.
 - Eski sürümlerle oluşturulmuş veritabanları ilk açılışta **verileri korunarak** yükseltilir.
@@ -45,32 +48,41 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 
 | Rol | Ne yapabilir |
 |---|---|
-| **Yönetici** (sistem) | Kullanıcı ekler, kullanıcı bilgilerini / rolünü / şifresini düzenler |
+| **Yönetici** (sistem) | Kullanıcı ekler, düzenler, pasife alır / yeniden aktif eder; üyesi olduğu her projeyi yönetebilir |
 | **Kullanıcı** (sistem) | Kendi hesabını yönetir, proje oluşturur |
-| **Yürütücü** (proje) | Projeyi düzenler, üye ekler/çıkarır, üye rollerini değiştirir, görev yürütücüsü olarak seçilebilir |
+| **Proje Lideri** (proje) | Proje oluşturulurken seçilir (varsayılan: oluşturan). Projeyi düzenler/pasife alır, kişi ekler/çıkarır, görev açıp kapatır. Her zaman Yürütücüdür; projeden çıkarılamaz |
+| **Yürütücü** (proje) | Lider ile aynı yönetim yetkileri; görev yürütücüsü olarak seçilebilir |
 | **Üye** (proje) | Projenin görevlerini görür, oluşturur, düzenler, sürükleyip taşır ve siler |
 
-- Kullanıcı **yalnızca üyesi olduğu projeleri** görür. Üyesi olmadığı bir projeye (URL ile bile) erişemez;
+- Kullanıcı **yalnızca üyesi olduğu aktif projeleri** görür. Üyesi olmadığı bir projeye (URL ile bile) erişemez;
   sunucu bu durumda projenin varlığını açığa çıkarmamak için 404 döner.
-- Projeyi oluşturan kişi otomatik olarak projenin **Yürütücüsü** olur. Projede en az bir Yürütücü kalmalıdır.
+- Projede en az bir Yürütücü kalmalıdır.
 - Giriş ekranından hesap oluşturulabilir (`ALLOW_REGISTRATION=false` ile kapatılabilir). Sistemde hiç
   yönetici yoksa ilk oluşturulan hesap yönetici olur.
-- Eski sürümden kalan kişilerin şifresi yoktur; yönetici **Kişiler → Düzenle** ekranından şifre tanımlayarak
-  bu kişilerin giriş yapmasını sağlar.
-- **Bu sürümde proje ve kişi silme yoktur** (arayüzde buton, API'de uç nokta bulunmaz). Görev silinebilir.
+- **Kalıcı silme yoktur — pasif silme vardır.** Projeler ve kişiler `is_active = 0` ile pasife alınır,
+  arayüzde gizlenir ama veritabanında kalır (veritabanı tetikleyicisi `DELETE`'i de engeller). Pasif projeler
+  *Üzerimdeki Projeler → Pasif projeler* bölümünden, pasif kişiler *Kişiler → Pasif kişileri göster* ile geri
+  alınabilir. Görevler, alt görevler, notlar, toplantılar ve özel sütunlar silinebilir.
+- **Mükerrer kişi kayıtları:** eski sürümlerden kalan şifresiz kişi kaydı, aynı ada sahip hesaplı kayıtla
+  sürüm 4 geçişinde otomatik birleştirilir (üyelikler, atamalar ve liderlikler taşınır; eski kayıt pasif kalır).
 
 ## Özellikler
 
 | Alan | Neler var |
 |---|---|
 | Giriş / hesap | E-posta + şifre ile giriş, hesap oluşturma, anlaşılır hata mesajları, oturum süresi dolunca girişe yönlendirme, çıkış |
-| Hesabım | Profil fotoğrafı yükleme/kaldırma (PNG, JPEG, WEBP, GIF; ≤ 2 MB), ad soyad, e-posta, telefon düzenleme, şifre değiştirme (diğer cihazlardaki oturumlar kapanır) |
-| Üzerimdeki Projeler | Giriş sonrası ana ekran: proje adı, rolünüz, proje yürütücü(ler)i, toplam / devam eden / tamamlanan görev sayısı, ilerleme |
-| Görevler | Başlık, açıklama, not, **proje yürütücüsü**, atanacak kişi, son teslim tarihi, iş yükü puanı, önem, etiket. Düzenleme ve onaylı silme |
-| Kanban | YAPILACAK / DEVAM EDİYOR / TAMAMLANDI; soft mavi-gri, amber ve yeşil sütunlar; fare ve dokunmatik sürükle-bırak; durum anında veritabanına kaydedilir |
-| İstatistikler | Toplam açık iş, devam eden, tamamlanan, atanmamış iş sayıları ve puan karşılıkları; üye başına açık iş yükü |
-| Bildirimler | Teslim tarihinden 1 gün önce atanan kişiye otomatik e-posta (tekrar gönderilmez, gönderim kayıtları tutulur) |
-| Sidebar | İkon butonuyla daraltılıp genişletilir (tercih hatırlanır), daraltılmışken ikon + tooltip; mobilde açılır menü |
+| Hesabım | Sidebar'daki profil fotoğrafından açılır. Profil fotoğrafı; **Hesap Bilgisi** ve **Şifre Değiştir** sekmeleri; 2 adımlı onaylı **Hesaptan Çık** ve **Hesabı Sil** (pasif silme, şifre + onay metni) |
+| Üzerimdeki Projeler | Tamamlanma yüzdesine göre (yüksekten düşüğe) sıralı kartlar; üzerine gelince / ⓘ ile proje detayı ve tamamlanma yüzdesi |
+| Proje oluşturma | Ad, **tür**, **Proje Lideri**, **üyeler** ve **açıklama**; eklenen kişilere e-posta |
+| Proje içi | Mor **Düzenle** butonu (pasif silme dahil), kompakt üye listesi (tıklayınca istatistik + işlemler), **Kişi Ekle** ile kayıtlı kişiler arasından seçerek ekleme |
+| Görevler | Sade kart (başlık, #numara, etiket, avatar); üzerine gelince tüm ayrıntılar; tıklayınca düzenleme + **alt görevler** (ekle, tamamla, ilerleme) |
+| Kanban | Varsayılan 3 sütun + **özel sütunlar** (ekle, yeniden adlandır, renk, sil); **göz ikonu** ile sütunu daraltma (kullanıcıya özel); fare ve dokunmatik sürükle-bırak |
+| Notlar | Kişisel notlar; **Kanban** (Fikirler / Yapılacaklar / Tamamlananlar, sürükle-bırak) ve **Tablo** görünümü; 7 renk |
+| Takvim | Aylık görünüm + gün ajandası; toplantı/etkinlik oluşturma, proje üyelerini davet (e-posta), davete yanıt |
+| Mesajlarım | Her proje için otomatik **proje grubu** + **birebir** mesajlar; okunmamış sayısı; 3 sn'de bir yeni mesaj yoklaması |
+| Kişiler | A–Z (Türkçe alfabe) liste; her kişide proje sayısı, açık görev, toplam puan; **Performans analizi** grafiği (tamamlanan görev, kazanılan puan, gecikme oranı; tablo görünümü) |
+| Bildirimler | Teslim tarihinden 1 gün önce hatırlatma; projeye eklenme/çıkarılma ve toplantı daveti e-postaları (gönderim kayıtları) |
+| Sidebar | İkon moduna daraltma + kenar tutamacıyla **genişlik ayarı** (sürükle, ok tuşları, çift tık = varsayılan); tercihler hatırlanır |
 
 ## İş Kuralları
 
@@ -89,6 +101,12 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 - Yeni görev her zaman **Yapılacak** durumunda başlar. Son teslim tarihi geçmiş bir gün olamaz.
 - **Açık iş yükü** = Yapılacak + Devam Ediyor görevlerinin puan toplamı; Tamamlandı görevler dahil edilmez.
   **Atanmamış** görevlerin açık puanı ayrıca gösterilir.
+- **Özel sütunlar** bir temel duruma bağlıdır (ör. "Test" → Devam Ediyor). Göreve sütun değiştirildiğinde
+  durumu da güncellenir; böylece istatistik ve iş yükü kuralları değişmez. Varsayılan sütunlar silinemez;
+  özel sütun silinince görevleri aynı durumun varsayılan sütununa geçer.
+- **Gecikme oranı** = (teslim tarihi geçmiş açık görevler + teslim tarihinden sonra tamamlananlar) /
+  teslim tarihi olan görevler.
+- Takvimde projeye bağlı bir toplantıya yalnızca o projenin üyeleri davet edilebilir.
 
 ## E-posta Hatırlatmaları
 
@@ -98,7 +116,9 @@ aynı görev + aynı teslim tarihi için hatırlatma bir kez gönderilir, başar
 
 **SMTP ayarı:** `.env.example` dosyasını `.env` olarak kopyalayıp `SMTP_*` ve `MAIL_FROM` değerlerini girin.
 `SMTP_HOST` boşsa uygulama **konsol modunda** çalışır: e-postalar gönderilmez, `instance/taskmanager.log`
-dosyasına yazılır. Taramayı işletim sisteminin zamanlayıcısından da çalıştırabilirsiniz:
+dosyasına yazılır. SMTP hatası uygulamayı durdurmaz; hata `mail_log` tablosuna ve log'a yazılır.
+Bilgilendirme e-postaları (üyelik, davet) arka planda gönderilir (`MAIL_ASYNC=false` ile senkron).
+Taramayı işletim sisteminin zamanlayıcısından da çalıştırabilirsiniz:
 
 ```bash
 flask --app taskmanager send-reminders
@@ -107,7 +127,7 @@ flask --app taskmanager send-reminders
 ## Testler
 
 ```bash
-pytest                       # 102 birim/API testi: iş kuralları, yetkilendirme, geçiş, bildirimler
+pytest                       # 121 birim/API testi: iş kuralları, yetkilendirme, geçiş, bildirimler, v4 özellikleri
 ```
 
 Gerçek tarayıcıyla uçtan uca kabul testleri (sistemdeki Microsoft Edge kullanılır):
@@ -121,7 +141,9 @@ pip install -r requirements-dev.txt
 E2E testleri; giriş ve hesap oluşturma, Hesabım, yalnızca üye olunan projelerin görünmesi, silme seçeneklerinin
 olmaması, görev silme, yürütücü seçimi, puan seçenekleri, karakter sınırları, harfe duyarlı e-posta, mükerrer
 üyelik, açık iş yükü, Kanban ve sürükle-bırak (fare + dokunmatik), #1'den başlayan numaralar, sidebar ve mobil
-görünümü kapsar. Ekran görüntüleri `tests/e2e/screenshots/` klasörüne kaydedilir.
+görünümü kapsar. Sürüm 4 ile sidebar genişliği, tamamlanmaya göre sıralama, proje oluşturma/pasif silme,
+"Mobil Uygulama v2.0" üye ekleme/çıkarma, özel sütunlar, alt görevler, notlar, takvim, mesajlar, kişiler/performans
+ve 2 adımlı hesap silme testleri eklendi (toplam 28). Ekran görüntüleri `tests/e2e/screenshots/` klasörüne kaydedilir.
 
 ## Proje Yapısı
 
@@ -137,13 +159,13 @@ görünümü kapsar. Ekran görüntüleri `tests/e2e/screenshots/` klasörüne k
 │   ├── notifications.py        # E-posta gönderimi, zamanlayıcı, CLI komutu
 │   ├── demo_data.py            # Örnek veriler
 │   ├── repository.py           # SQL sorguları
-│   ├── database.py             # Bağlantı ve sürümlü şema geçişi (v1 → v2 → v3)
+│   ├── database.py             # Bağlantı, Türkçe sıralama, sürümlü geçiş (v1 → v4), mükerrer kişi birleştirme
 │   ├── schema.sql
 │   ├── templates/              # index.html (uygulama), login.html (giriş)
 │   └── static/
 │       ├── style.css
 │       ├── img/logo.svg
-│       └── js/                 # app, login, board, forms, ui, api, validation, dom, constants
+│       └── js/                 # app, board, dnd, forms, ui, notes, calendar, messages, people, api, validation, dom, constants, login
 └── tests/                      # pytest + tests/e2e (Playwright)
 ```
 
@@ -159,14 +181,30 @@ Tüm uç noktalar (giriş/kayıt hariç) oturum gerektirir (401). Durum değişt
 | GET | `/api/auth/me` | Oturumdaki kullanıcı |
 | PUT | `/api/me`, `/api/me/password` | Profil, şifre değiştirme |
 | POST / DELETE | `/api/me/avatar` | Profil fotoğrafı yükle / kaldır |
-| GET / POST | `/api/projects` | Üyesi olunan projeler (kart istatistikleriyle) / yeni proje |
-| GET / PUT | `/api/projects/<id>` | Proje / yeniden adlandır (Yürütücü) |
-| GET / POST | `/api/people` | Kişiler / yeni kullanıcı (yönetici) |
+| POST | `/api/me/delete` | Hesabı sil (pasif; `password` + `confirm: "HESABIMI SİL"`) |
+| GET / POST | `/api/projects` (`?archived=1`) | Üyesi olunan projeler (tamamlanmaya göre sıralı) / yeni proje (tür, lider, üyeler, açıklama) |
+| GET / PUT | `/api/projects/<id>` | Proje / düzenle (yönetici yetkisi olan) |
+| POST | `/api/projects/<id>/archive`, `/restore` | Pasif sil / geri al |
+| POST | `/api/projects/<id>/columns` | Özel sütun ekle |
+| PUT / DELETE | `/api/columns/<id>` | Sütun adı/rengi / özel sütunu sil |
+| PUT | `/api/columns/<id>/collapsed` | Göz ikonu (kullanıcıya özel daraltma) |
+| GET / POST | `/api/people` (`?include_inactive=1`) | Kişiler (A–Z, istatistiklerle) / yeni kullanıcı (yönetici) |
 | PUT | `/api/people/<id>` | Kullanıcıyı düzenle (yönetici) |
+| POST | `/api/people/<id>/deactivate`, `/activate` | Pasif sil / aktif et (yönetici) |
+| GET | `/api/performance` | Kişi performansı |
 | GET | `/api/people/<id>/avatar` | Profil fotoğrafı |
-| GET / POST | `/api/projects/<id>/members` | Üyeler / üye ekle (Yürütücü) |
-| PUT / DELETE | `/api/projects/<id>/members/<person_id>` | Rol değiştir / projeden çıkar (Yürütücü) |
-| GET / POST | `/api/projects/<id>/tasks` | Pano verisi / görev oluştur |
+| GET / POST | `/api/projects/<id>/members` | Üyeler / üye ekle (+ e-posta) |
+| PUT / DELETE | `/api/projects/<id>/members/<person_id>` | Rol değiştir / projeden çıkar (+ e-posta) |
+| GET / POST | `/api/projects/<id>/tasks` | Pano verisi (sütunlar dahil) / görev oluştur |
 | PUT / DELETE | `/api/tasks/<id>` | Görevi güncelle / sil |
-| PUT | `/api/tasks/<id>/status`, `/api/tasks/<id>/assignee` | Durum (sürükle-bırak), atama |
-| GET / POST | `/api/notifications`, `/api/notifications/run` | Bildirim kayıtları / taramayı çalıştır |
+| PUT | `/api/tasks/<id>/status`, `/column`, `/assignee` | Durum, sütun (sürükle-bırak), atama |
+| GET / POST | `/api/tasks/<id>/subtasks` | Alt görevler |
+| PUT / DELETE | `/api/subtasks/<id>` | Alt görevi güncelle (başlık, `is_done`) / sil |
+| GET / POST | `/api/notes` | Notlar / yeni not |
+| PUT / DELETE | `/api/notes/<id>`; PUT `/api/notes/<id>/move` | Not düzenle / sil; sütun + sıra |
+| GET / POST | `/api/events?start=&end=` / `/api/events` | Takvim etkinlikleri / yeni toplantı |
+| PUT / DELETE | `/api/events/<id>`; PUT `/api/events/<id>/response` | Düzenle / sil (oluşturan); davete yanıt |
+| GET | `/api/conversations` | Proje grupları + birebir sohbetler, okunmamış sayıları |
+| POST | `/api/conversations/direct` | Birebir sohbet aç |
+| GET / POST | `/api/conversations/<id>/messages` (`?after=`, `?before=`) | Mesajlar / mesaj gönder |
+| GET / POST | `/api/notifications`, `/api/notifications/run` | Bildirim ve e-posta kayıtları / taramayı çalıştır |

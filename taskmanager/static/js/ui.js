@@ -476,11 +476,11 @@ function hidePopover() {
   }
 }
 
-function showPopover(anchor, render) {
+function showPopover(anchor, render, className = "") {
   clearTimeout(pop.hideTimer);
   if (pop.anchor === anchor) return;
   hidePopover();
-  const el = h("div", { class: "popover", role: "dialog" }, render());
+  const el = h("div", { class: `popover ${className}`.trim(), role: "dialog" }, render());
   el.addEventListener("mouseenter", () => clearTimeout(pop.hideTimer));
   el.addEventListener("mouseleave", scheduleHide);
   document.body.append(el);
@@ -502,20 +502,154 @@ document.addEventListener("pointerdown", (e) => {
 window.addEventListener("scroll", () => pop.el && hidePopover(), true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop.el) hidePopover(); });
 
-export function attachPopover(anchor, render) {
-  anchor.addEventListener("mouseenter", (e) => {
-    if (e.pointerType === "touch") return;
-    clearTimeout(pop.showTimer);
-    pop.showTimer = setTimeout(() => showPopover(anchor, render), 200);
-  });
-  anchor.addEventListener("mouseleave", scheduleHide);
-  anchor.addEventListener("focus", () => { if (anchor.matches(":focus-visible")) showPopover(anchor, render); });
-  anchor.addEventListener("blur", scheduleHide);
-  anchor.addEventListener("click", () => {
-    clearTimeout(pop.showTimer);
-    if (pop.anchor === anchor) hidePopover();
-    else showPopover(anchor, render);
-  });
+/**
+ * @param hover  fareyle üzerine gelince aç (varsayılan: evet)
+ * @param click  tıklayınca aç/kapat (varsayılan: evet)
+ * @param delay  hover gecikmesi (ms)
+ */
+export function attachPopover(anchor, render, { hover = true, click = true, focus = true, className = "", delay = 200 } = {}) {
+  if (hover) {
+    anchor.addEventListener("mouseenter", () => {
+      if (!canHover.matches || document.body.classList.contains("is-dragging")) return;
+      clearTimeout(pop.showTimer);
+      pop.showTimer = setTimeout(() => {
+        if (!document.body.classList.contains("is-dragging")) showPopover(anchor, render, className);
+      }, delay);
+    });
+    anchor.addEventListener("mouseleave", scheduleHide);
+  }
+  if (focus) {
+    anchor.addEventListener("focus", () => { if (anchor.matches(":focus-visible")) showPopover(anchor, render, className); });
+    anchor.addEventListener("blur", scheduleHide);
+  }
+  if (click) {
+    anchor.addEventListener("click", () => {
+      clearTimeout(pop.showTimer);
+      if (pop.anchor === anchor) hidePopover();
+      else showPopover(anchor, render, className);
+    });
+  }
 }
 
+/** Bir öğe için popover'ı programatik olarak açar (ör. dokunmatikte bilgi butonu). */
+export function togglePopover(anchor, render, className = "") {
+  if (pop.anchor === anchor) hidePopover();
+  else showPopover(anchor, render, className);
+}
+
+const canHover = window.matchMedia("(hover: hover)");
+
 export { hidePopover };
+
+// ======================================================================
+// Çoklu seçim (kişi seçimi: proje üyeleri, davetliler)
+// ======================================================================
+/**
+ * @param {Array<{value, label, avatar?, hint?}>} options
+ * @returns {{el, trigger, values, setValues, setOptions, setDisabled, focus}}
+ */
+export function createMultiSelect({ options = [], values = [], placeholder = "Kişi seçin", onChange, id, ariaLabel, emptyText = "Seçenek yok" } = {}) {
+  let opts = [];
+  let selected = new Set(values.map(String));
+  let handle = null;
+  const summary = h("span", { class: "select-value" });
+  const trigger = h("button", {
+    type: "button", class: "select-trigger multi-trigger", id, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": ariaLabel,
+  }, summary, icon("chevron-down", 16, "select-caret"));
+  const root = h("div", { class: "select multi-select" }, trigger);
+
+  function renderSummary() {
+    const chosen = opts.filter((o) => selected.has(o.value));
+    if (!chosen.length) { summary.replaceChildren(h("span", { class: "select-placeholder" }, placeholder)); return; }
+    summary.replaceChildren(
+      h("span", { class: "avatar-stack" }, chosen.slice(0, 4).map((o) => (o.avatar !== undefined ? avatar(o.avatar, "xs") : null))),
+      h("span", { class: "select-text" }, chosen.length <= 2 ? chosen.map((o) => o.label).join(", ") : `${chosen.length} kişi seçildi`),
+    );
+  }
+
+  function open() {
+    if (trigger.disabled) return;
+    const search = h("input", { class: "input input-sm", type: "search", placeholder: "Ara…", "aria-label": "Listede ara" });
+    const list = h("div", { class: "multi-list", role: "listbox", "aria-multiselectable": "true" });
+    const renderList = () => {
+      const q = search.value.trim().toLocaleLowerCase("tr-TR");
+      const shown = opts.filter((o) => !q || o.label.toLocaleLowerCase("tr-TR").includes(q));
+      list.replaceChildren(...(shown.length ? shown.map((o) => {
+        const on = selected.has(o.value);
+        return h("button", {
+          type: "button", role: "option", "aria-selected": String(on), class: `multi-option${on ? " is-selected" : ""}`, "data-value": o.value,
+          onclick: () => { toggle(o.value); renderList(); },
+        }, h("span", { class: "multi-check" }, on ? icon("check", 13) : null),
+        o.avatar !== undefined ? avatar(o.avatar, "xs") : null,
+        h("span", { class: "select-text" }, o.label),
+        o.hint ? h("span", { class: "multi-hint" }, o.hint) : null);
+      }) : [h("div", { class: "select-empty" }, opts.length ? "Sonuç yok" : emptyText)]));
+    };
+    search.addEventListener("input", renderList);
+    const popup = h("div", { class: "select-popup multi-popup" }, opts.length > 6 ? search : null, list,
+      h("div", { class: "multi-foot" },
+        h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { selected.clear(); changed(); renderList(); } }, "Temizle"),
+        h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => handle?.close() }, "Tamam")));
+    renderList();
+    handle = openFloating(trigger, popup, {
+      matchWidth: true,
+      onClose: () => { handle = null; root.classList.remove("is-open"); trigger.setAttribute("aria-expanded", "false"); },
+    });
+    root.classList.add("is-open");
+    trigger.setAttribute("aria-expanded", "true");
+    (opts.length > 6 ? search : list.querySelector("button"))?.focus();
+  }
+  function changed() {
+    renderSummary();
+    root.dispatchEvent(new Event("change", { bubbles: true }));
+    onChange?.([...selected].map(Number));
+  }
+  function toggle(v) {
+    if (selected.has(v)) selected.delete(v); else selected.add(v);
+    changed();
+  }
+  trigger.addEventListener("click", () => (handle ? handle.close() : open()));
+  trigger.addEventListener("keydown", (e) => { if (!handle && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } });
+
+  function setOptions(next) {
+    opts = next.map((o) => ({ ...o, value: String(o.value) }));
+    const valid = new Set(opts.map((o) => o.value));
+    selected = new Set([...selected].filter((v) => valid.has(v)));
+    renderSummary();
+  }
+  setOptions(options);
+  return {
+    el: root, trigger,
+    get values() { return [...selected].map(Number); },
+    setValues(v) { selected = new Set(v.map(String)); renderSummary(); },
+    setOptions,
+    setDisabled(b) { trigger.disabled = b; },
+    focus() { trigger.focus(); },
+  };
+}
+
+// ======================================================================
+// Renk seçici (hazır palet + özel renk)
+// ======================================================================
+export function createSwatchPicker({ colors, value, allowCustom = false, ariaLabel = "Renk", swatchClass = "" } = {}) {
+  let current = value;
+  const wrap = h("div", { class: "swatches", role: "radiogroup", "aria-label": ariaLabel });
+  const custom = allowCustom ? h("input", { type: "color", class: "swatch-custom", "aria-label": "Özel renk", value: /^#/.test(value) ? value : "#EDE9FE" }) : null;
+  const buttons = colors.map((c) => h("button", {
+    type: "button", role: "radio", class: `swatch ${swatchClass}${swatchClass ? `-${c.value}` : ""}`.trim(),
+    style: swatchClass ? null : `--swatch:${c.value}`, "data-value": c.value, "aria-label": c.label, title: c.label,
+    onclick: () => set(c.value),
+  }));
+  wrap.append(...buttons);
+  if (custom) {
+    custom.addEventListener("input", () => set(custom.value.toUpperCase()));
+    wrap.append(h("label", { class: "swatch-custom-wrap", title: "Özel renk" }, custom));
+  }
+  function set(v) {
+    current = v;
+    buttons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.value.toLowerCase() === String(v).toLowerCase())));
+    wrap.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  set(value);
+  return { el: wrap, get value() { return current; }, set };
+}

@@ -76,6 +76,7 @@ def create_app(test_config=None):
         SMTP_USE_SSL=_env_bool("SMTP_USE_SSL", False),
         MAIL_FROM=os.environ.get("MAIL_FROM", "TaskFlow <no-reply@localhost>"),
         MAILER=None,
+        MAIL_ASYNC=_env_bool("MAIL_ASYNC", True),
         # Hatırlatma zamanlayıcısı
         REMINDER_INTERVAL_SECONDS=int(os.environ.get("REMINDER_INTERVAL_SECONDS", "300")),
         REMINDER_MAX_ATTEMPTS=int(os.environ.get("REMINDER_MAX_ATTEMPTS", "3")),
@@ -84,6 +85,8 @@ def create_app(test_config=None):
         app.config.update(test_config)
         if app.config.get("TESTING") and "SEED_DEMO_DATA" not in test_config:
             app.config["SEED_DEMO_DATA"] = False
+        if app.config.get("TESTING") and "MAIL_ASYNC" not in test_config:
+            app.config["MAIL_ASYNC"] = False  # testlerde e-postalar senkron gönderilir (doğrulanabilir)
 
     app.json.ensure_ascii = False  # Türkçe karakterler JSON'da okunur kalsın
     if not app.config.get("TESTING"):

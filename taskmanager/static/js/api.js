@@ -58,18 +58,58 @@ export const Api = {
       return request("/api/me/avatar", { method: "POST", form });
     },
     removeAvatar: () => del("/api/me/avatar"),
+    remove: (data) => post("/api/me/delete", data),
   },
   projects: {
-    list: () => get("/api/projects"),
+    list: ({ archived = false } = {}) => get(`/api/projects${archived ? "?archived=1" : ""}`),
     create: (data) => post("/api/projects", data),
     update: (id, data) => put(`/api/projects/${id}`, data),
+    archive: (id) => post(`/api/projects/${id}/archive`, {}),
+    restore: (id) => post(`/api/projects/${id}/restore`, {}),
+  },
+  columns: {
+    create: (projectId, data) => post(`/api/projects/${projectId}/columns`, data),
+    update: (id, data) => put(`/api/columns/${id}`, data),
+    remove: (id) => del(`/api/columns/${id}`),
+    setCollapsed: (id, collapsed) => put(`/api/columns/${id}/collapsed`, { collapsed }),
   },
   people: {
-    list: () => get("/api/people"),
+    list: ({ includeInactive = false } = {}) => get(`/api/people${includeInactive ? "?include_inactive=1" : ""}`),
     create: (data) => post("/api/people", data),
     update: (id, data) => put(`/api/people/${id}`, data),
+    deactivate: (id) => post(`/api/people/${id}/deactivate`, {}),
+    activate: (id) => post(`/api/people/${id}/activate`, {}),
+    performance: () => get("/api/performance"),
+  },
+  subtasks: {
+    list: (taskId) => get(`/api/tasks/${taskId}/subtasks`),
+    create: (taskId, title) => post(`/api/tasks/${taskId}/subtasks`, { title }),
+    update: (id, data) => put(`/api/subtasks/${id}`, data),
+    remove: (id) => del(`/api/subtasks/${id}`),
+  },
+  notes: {
+    list: () => get("/api/notes"),
+    create: (data) => post("/api/notes", data),
+    update: (id, data) => put(`/api/notes/${id}`, data),
+    move: (id, status, index) => put(`/api/notes/${id}/move`, { status, index }),
+    remove: (id) => del(`/api/notes/${id}`),
+  },
+  events: {
+    list: (start, end) => get(`/api/events?start=${start}&end=${end}`),
+    create: (data) => post("/api/events", data),
+    update: (id, data) => put(`/api/events/${id}`, data),
+    remove: (id) => del(`/api/events/${id}`),
+    respond: (id, response) => put(`/api/events/${id}/response`, { response }),
+  },
+  messages: {
+    conversations: () => get("/api/conversations"),
+    direct: (personId) => post("/api/conversations/direct", { person_id: personId }),
+    list: (conversationId, { after, before } = {}) =>
+      get(`/api/conversations/${conversationId}/messages${after ? `?after=${after}` : before ? `?before=${before}` : ""}`),
+    send: (conversationId, body) => post(`/api/conversations/${conversationId}/messages`, { body }),
   },
   members: {
+    list: (projectId) => get(`/api/projects/${projectId}/members`),
     add: (projectId, personId, role = "Üye") => post(`/api/projects/${projectId}/members`, { person_id: personId, role }),
     setRole: (projectId, personId, role) => put(`/api/projects/${projectId}/members/${personId}`, { role }),
     remove: (projectId, personId) => del(`/api/projects/${projectId}/members/${personId}`),
@@ -81,6 +121,7 @@ export const Api = {
     remove: (id) => del(`/api/tasks/${id}`),
     setStatus: (id, status) => put(`/api/tasks/${id}/status`, { status }),
     setAssignee: (id, personId) => put(`/api/tasks/${id}/assignee`, { assigned_person_id: personId }),
+    moveToColumn: (id, columnId) => put(`/api/tasks/${id}/column`, { column_id: columnId }),
   },
   notifications: {
     list: () => get("/api/notifications"),

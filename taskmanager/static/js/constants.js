@@ -15,12 +15,40 @@ export const TAGS = ["FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUME
 
 export const LIMITS = {
   projectName: 100,
+  projectDescription: 1000,
   taskTitle: 150,
+  subtaskTitle: 150,
   description: 2000,
   note: 1000,
   personName: 100,
   email: 254,
+  columnName: 40,
+  noteTitle: 100,
+  noteContent: 2000,
+  eventTitle: 150,
+  eventDescription: 1000,
+  eventLocation: 200,
+  message: 2000,
 };
+
+export const PROJECT_TYPES = ["Yazılım", "Web", "Mobil", "Tasarım", "Pazarlama", "Araştırma", "Operasyon", "Diğer"];
+
+/** Pano sütunu renk paleti (soft tonlar). */
+export const COLUMN_COLORS = [
+  { value: "#EEF2F8", label: "Arduvaz" }, { value: "#FCF5E8", label: "Kehribar" }, { value: "#ECF6F0", label: "Nane" },
+  { value: "#EDE9FE", label: "Lila" }, { value: "#E0F2FE", label: "Gök" }, { value: "#FCE7F3", label: "Pembe" },
+  { value: "#FEF3C7", label: "Limon" }, { value: "#FFE4E6", label: "Gül" }, { value: "#F1F5F9", label: "Gri" },
+  { value: "#E0E7FF", label: "Çivit" },
+];
+
+export const NOTE_STATUSES = ["Fikirler", "Yapılacaklar", "Tamamlananlar"];
+export const NOTE_COLORS = [
+  { value: "yellow", label: "Sarı" }, { value: "green", label: "Yeşil" }, { value: "blue", label: "Mavi" },
+  { value: "purple", label: "Mor" }, { value: "pink", label: "Pembe" }, { value: "orange", label: "Turuncu" },
+  { value: "gray", label: "Gri" },
+];
+export const EVENT_KINDS = ["Toplantı", "Etkinlik"];
+export const DELETE_CONFIRM_TEXT = "HESABIMI SİL";
 
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;

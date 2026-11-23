@@ -297,7 +297,7 @@ def test_remove_member_unassigns_project_tasks(client, setup):
     res = client.delete(f"/api/projects/{pid}/members/{setup['mehmet']}")
     assert res.status_code == 200 and res.get_json()["unassigned_tasks"] == 1
     assert client.delete(f"/api/projects/{pid}/members/{setup['mehmet']}").status_code == 404
-    assert client.delete(f"/api/projects/{pid}/members/{setup['ayse']}").status_code == 400  # son yürütücü
+    assert client.delete(f"/api/projects/{pid}/members/{setup['ayse']}").status_code == 409  # Proje Lideri
 
 
 # ======================================================================

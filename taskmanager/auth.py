@@ -118,7 +118,7 @@ def current_user():
     uid = session.get("uid")
     if uid is not None:
         state = repo.get_auth_state(uid)
-        if state and state["password_hash"] and state["session_version"] == session.get("sv"):
+        if state and state["password_hash"] and state["is_active"] and state["session_version"] == session.get("sv"):
             user = repo.get_person(uid)
         else:
             session.clear()
@@ -139,10 +139,10 @@ def authenticate(email, password, client_ip):
         raise ServiceError(f"Çok fazla hatalı deneme. Lütfen {wait} saniye sonra tekrar deneyin.", 429)
 
     creds = repo.get_credentials_by_email(email)
-    if creds is None or not creds["password_hash"]:
+    if creds is None or not creds["password_hash"] or not creds["is_active"]:
         check_password_hash(_DUMMY_HASH, password)  # zamanlama farkını azalt
         throttle.fail(key)
-        # Hesabı olmayan (şifresi tanımlanmamış) kişi ile hiç olmayan e-posta aynı yanıtı alır:
+        # Hesabı olmayan (şifresi tanımlanmamış) veya pasife alınmış kişi ile hiç olmayan e-posta aynı yanıtı alır:
         # böylece sistemde hangi e-postaların kayıtlı olduğu dışarıdan anlaşılamaz.
         raise ServiceError("E-posta veya şifre hatalı.", 401)
     if not check_password_hash(creds["password_hash"], password):

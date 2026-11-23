@@ -8,7 +8,7 @@ import click
 from flask import current_app, g
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 logger = logging.getLogger("taskmanager.database")
 
@@ -69,10 +69,52 @@ COMMIT;
 """
 
 
+STATUSES = ("Yapılacak", "Devam Ediyor", "Tamamlandı")
+DEFAULT_COLUMN_COLORS = {"Yapılacak": "#EEF2F8", "Devam Ediyor": "#FCF5E8", "Tamamlandı": "#ECF6F0"}
+
+# Sürüm 3 -> 4 (şema değişiklikleri; veri dönüşümü _migrate_v4 içinde):
+#  * projects: project_type, description, leader_id (Proje Lideri), is_active / archived_at (pasif silme)
+#  * people: is_active / deactivated_at (pasif silme), merged_into_id (mükerrer kayıt birleştirme)
+#  * tasks: column_id (özel pano sütunları), completed_at (gecikme oranı için)
+#  * yeni tablolar (schema.sql): project_columns, column_prefs, subtasks, notes, events,
+#    event_attendees, conversations, conversation_participants, messages, conversation_reads, mail_log
+_MIGRATION_V4_ALTER = """
+ALTER TABLE projects ADD COLUMN project_type TEXT NOT NULL DEFAULT 'Yazılım' CHECK (length(trim(project_type)) BETWEEN 1 AND 40);
+ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 1000);
+ALTER TABLE projects ADD COLUMN leader_id INTEGER NULL REFERENCES people(id);
+ALTER TABLE projects ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1));
+ALTER TABLE projects ADD COLUMN archived_at TEXT NULL;
+ALTER TABLE people ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1));
+ALTER TABLE people ADD COLUMN deactivated_at TEXT NULL;
+ALTER TABLE people ADD COLUMN merged_into_id INTEGER NULL REFERENCES people(id);
+ALTER TABLE tasks ADD COLUMN column_id INTEGER NULL REFERENCES project_columns(id);
+ALTER TABLE tasks ADD COLUMN completed_at TEXT NULL;
+"""
+
+# Türkçe alfabe sırası (A–Z listeleri için). SQLite'ın NOCASE harmanlaması Ç, Ğ, İ, Ö, Ş, Ü
+# harflerini Z'den sonraya koyar; "TR" harmanlaması bunları doğru yerine yerleştirir.
+_TR_ALPHABET = "abcçdefgğhıijklmnoöprsştuüvwxyz"
+_TR_ORDER = {ch: i for i, ch in enumerate(_TR_ALPHABET)}
+
+
+def tr_lower(text):
+    return (text or "").replace("I", "ı").replace("İ", "i").lower()
+
+
+def tr_sort_key(text):
+    return tuple(_TR_ORDER.get(ch, 100 + ord(ch)) for ch in tr_lower(text).strip())
+
+
+def _tr_collation(a, b):
+    ka, kb = tr_sort_key(a), tr_sort_key(b)
+    return (ka > kb) - (ka < kb)
+
+
 def connect(path: str) -> sqlite3.Connection:
     """Yabancı anahtar kontrolü açık, satırları sözlük gibi dönen bir bağlantı açar."""
     conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
+    conn.create_collation("TR", _tr_collation)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
@@ -95,6 +137,116 @@ def _table_exists(conn, name):
     return row is not None
 
 
+def _norm_name(name):
+    return " ".join(tr_lower(name).split())
+
+
+def merge_person(conn, duplicate_id, target_id):
+    """Mükerrer kişi kaydını asıl kayda birleştirir (aynı transaction içinde çağrılmalı).
+
+    Üyelikler, görev atamaları, yürütücülükler ve proje liderlikleri asıl kişiye taşınır; mükerrer
+    kayıt silinmez, pasife alınır ve merged_into_id ile işaretlenir.
+    """
+    for row in conn.execute(
+        "SELECT project_id, role FROM project_members WHERE person_id = ?", (duplicate_id,)
+    ).fetchall():
+        existing = conn.execute(
+            "SELECT role FROM project_members WHERE project_id = ? AND person_id = ?", (row["project_id"], target_id)
+        ).fetchone()
+        if existing is None:
+            conn.execute("UPDATE project_members SET person_id = ? WHERE project_id = ? AND person_id = ?",
+                         (target_id, row["project_id"], duplicate_id))
+        else:
+            if row["role"] == "Yürütücü" and existing["role"] != "Yürütücü":
+                conn.execute("UPDATE project_members SET role = 'Yürütücü' WHERE project_id = ? AND person_id = ?",
+                             (row["project_id"], target_id))
+            conn.execute("DELETE FROM project_members WHERE project_id = ? AND person_id = ?",
+                         (row["project_id"], duplicate_id))
+    conn.execute("UPDATE tasks SET assigned_person_id = ? WHERE assigned_person_id = ?", (target_id, duplicate_id))
+    conn.execute("UPDATE tasks SET lead_person_id = ? WHERE lead_person_id = ?", (target_id, duplicate_id))
+    conn.execute("UPDATE projects SET leader_id = ? WHERE leader_id = ?", (target_id, duplicate_id))
+    conn.execute(
+        "UPDATE people SET is_active = 0, merged_into_id = ?, deactivated_at = datetime('now'), "
+        "session_version = session_version + 1 WHERE id = ?",
+        (target_id, duplicate_id),
+    )
+
+
+def dedupe_people(conn):
+    """Hesabı (şifresi) olmayan eski kişi kayıtlarını, aynı ada sahip hesaplı kayda birleştirir.
+
+    Eski sürümlerde kişiler şifresiz oluşturulabiliyordu; demo/yeni hesaplarla birlikte aynı kişi iki
+    kez görünüyor ve eski kayıtta "hesap yok" yazıyordu. Aynı ada sahip birden fazla hesap varsa en eski
+    hesap (en küçük id) asıl kabul edilir. İki hesaplı kayıt kendiliğinden birleştirilmez.
+    """
+    rows = conn.execute("SELECT id, name, password_hash IS NOT NULL AS has_account FROM people WHERE is_active = 1").fetchall()
+    accounts = {}
+    for r in sorted(rows, key=lambda r: r["id"]):
+        if r["has_account"]:
+            accounts.setdefault(_norm_name(r["name"]), r["id"])
+    merged = 0
+    for r in rows:
+        target = accounts.get(_norm_name(r["name"]))
+        if not r["has_account"] and target and target != r["id"]:
+            merge_person(conn, r["id"], target)
+            merged += 1
+    return merged
+
+
+def _migrate_v4(conn):
+    conn.execute("BEGIN")
+    # executescript örtük COMMIT yaptığı için ifadeler tek tek, tek transaction içinde çalıştırılır.
+    for statement in filter(None, (s.strip() for s in _MIGRATION_V4_ALTER.split(";"))):
+        conn.execute(statement)
+    # Yeni tablolar schema.sql'den (IF NOT EXISTS) - CREATE ifadeleri transaction içinde çalışabilir.
+    for statement in _schema_statements():
+        conn.execute(statement)
+    # Proje Lideri: projedeki ilk Yürütücü.
+    conn.execute("""
+        UPDATE projects SET leader_id = (
+            SELECT person_id FROM project_members pm
+             WHERE pm.project_id = projects.id AND pm.role = 'Yürütücü' ORDER BY pm.id LIMIT 1)
+    """)
+    for (project_id,) in conn.execute("SELECT id FROM projects").fetchall():
+        create_project_defaults(conn, project_id)
+    conn.execute("""
+        UPDATE tasks SET column_id = (
+            SELECT c.id FROM project_columns c
+             WHERE c.project_id = tasks.project_id AND c.status = tasks.status AND c.is_default = 1)
+    """)
+    merged = dedupe_people(conn)
+    conn.execute("COMMIT")
+    if merged:
+        logger.info("%s mükerrer kişi kaydı birleştirildi.", merged)
+
+
+def create_project_defaults(conn, project_id):
+    """Projenin 3 varsayılan pano sütununu ve proje sohbet grubunu oluşturur (yoksa)."""
+    for status in STATUSES:
+        conn.execute(
+            "INSERT OR IGNORE INTO project_columns (project_id, name, status, color, is_default) VALUES (?, ?, ?, ?, 1)",
+            (project_id, status, status, DEFAULT_COLUMN_COLORS[status]),
+        )
+    conn.execute("INSERT OR IGNORE INTO conversations (kind, project_id) VALUES ('project', ?)", (project_id,))
+
+
+def _schema_statements():
+    """schema.sql içindeki CREATE TABLE / INDEX ifadeleri (tetikleyiciler hariç)."""
+    text = SCHEMA_PATH.read_text(encoding="utf-8")
+    text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("--"))
+    head = text.split("CREATE TRIGGER", 1)[0]
+    return [s.strip() for s in head.split(";") if s.strip()]
+
+
+def _run_script(script):
+    def run(conn):
+        conn.executescript(script)
+    return run
+
+
+MIGRATIONS = ((1, _run_script(_MIGRATION_V2)), (2, _run_script(_MIGRATION_V3)), (3, _migrate_v4))
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     """Veritabanını en güncel şema sürümüne getirir. Mevcut veriler korunur."""
     version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -102,14 +254,15 @@ def migrate(conn: sqlite3.Connection) -> None:
     if version == 0 and _table_exists(conn, "projects"):
         version = 1  # user_version kullanılmadan önce oluşturulmuş ilk sürüm
 
-    for from_version, script in ((1, _MIGRATION_V2), (2, _MIGRATION_V3)):
+    for from_version, step in MIGRATIONS:
         if version != from_version:
             continue
         logger.info("Veritabanı sürüm %s'den %s'e yükseltiliyor...", from_version, from_version + 1)
         try:
-            conn.executescript(script)
+            step(conn)
         except Exception:
-            conn.rollback()
+            if conn.in_transaction:
+                conn.rollback()
             conn.execute("PRAGMA foreign_keys = ON")
             raise
         version = from_version + 1

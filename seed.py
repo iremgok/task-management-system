@@ -32,6 +32,9 @@ def main():
     app = create_app({"SEED_DEMO_DATA": False})
     with app.app_context():
         if demo_data.is_seeded():
+            if demo_data.seed_extras():
+                print("Yeni özelliklerin örnek verileri (notlar, takvim, mesajlar, alt görevler, özel sütunlar) eklendi.")
+                return
             print("Örnek veriler bu veritabanına zaten yüklenmiş. Sıfırdan yüklemek için: python seed.py --reset")
             return
         demo_data.seed()

@@ -80,6 +80,7 @@ async function init() {
   hydrateIcons();
   const params = new URLSearchParams(window.location.search);
   if (params.get("expired")) notice("Oturumunuz sona erdi. Lütfen tekrar giriş yapın.");
+  if (params.get("deleted")) notice("Hesabınız kapatıldı. Yeniden açmak için bir yöneticiye başvurun.");
   try {
     const config = await Api.auth.config();
     if (!config.allow_registration) $("tabRegister").hidden = true;

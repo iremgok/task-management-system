@@ -95,6 +95,92 @@ def build_reminder(task):
     return subject, "\n".join(lines)
 
 
+# -------------------------------------------------- generic notifications
+def _deliver(kind, to, subject, body):
+    """E-postayı gönderir ve sonucu mail_log tablosuna yazar. Hiçbir hata dışarı sızmaz."""
+    mailer = get_mailer()
+    try:
+        mailer.send(to, subject, body)
+    except Exception as exc:  # noqa: BLE001 - gönderim hatası uygulamayı asla düşürmemeli
+        error = f"{type(exc).__name__}: {exc}"[:500]
+        logger.error("E-posta gönderilemedi (%s) -> %s: %s", kind, to, error)
+        status = "failed"
+    else:
+        logger.info("E-posta gönderildi (%s) -> %s | %s", kind, to, subject)
+        status, error = "sent", None
+    try:
+        repo.log_mail(kind, to, subject, status, mailer.name, error)
+    except Exception:  # noqa: BLE001
+        logger.exception("E-posta kaydı yazılamadı")
+    return status
+
+
+def send_mail(kind, to, subject, body):
+    """Bilgilendirme e-postası gönderir.
+
+    MAIL_ASYNC açıksa (varsayılan; testlerde kapalı) gönderim arka plan iş parçacığında yapılır,
+    böylece yavaş bir SMTP sunucusu API isteğini bekletmez. SMTP ayarlı değilse e-posta log'a yazılır
+    (konsol modu); SMTP hatası olursa kaydedilir ve uygulama çalışmaya devam eder.
+    """
+    if not to:
+        return None
+    app = current_app._get_current_object()
+    if not app.config.get("MAIL_ASYNC", True):
+        return _deliver(kind, to, subject, body)
+
+    def worker():
+        with app.app_context():
+            _deliver(kind, to, subject, body)
+
+    threading.Thread(target=worker, name=f"mail-{kind}", daemon=True).start()
+    return "queued"
+
+
+def notify_membership(person, project, action, actor, role=None):
+    """Projeye eklenen / projeden çıkarılan kişiye bilgilendirme e-postası."""
+    added = action == "added"
+    subject = (f"\"{project['name']}\" projesine eklendiniz" if added
+               else f"\"{project['name']}\" projesinden çıkarıldınız")
+    lines = [
+        f"Merhaba {person['name']},",
+        "",
+        (f"{actor['name']} sizi \"{project['name']}\" projesine {role or 'Üye'} olarak ekledi."
+         if added else f"{actor['name']} sizi \"{project['name']}\" projesinden çıkardı."),
+        "",
+        f"Proje     : {project['name']}",
+        f"Proje türü: {project.get('project_type') or '-'}",
+        f"İşlem     : {'Projeye eklenme' if added else 'Projeden çıkarılma'}",
+        f"İşlemi yapan: {actor['name']} <{actor['email']}>",
+    ]
+    if added:
+        lines += ["", "Projeyi TaskFlow'da \"Üzerimdeki Projeler\" ekranında görebilirsiniz."]
+    else:
+        lines += ["", "Bu projedeki görev atamalarınız kaldırıldı; geçmiş kayıtlar korunur."]
+    lines += ["", "Bu e-posta TaskFlow tarafından otomatik olarak gönderilmiştir."]
+    return send_mail("member_added" if added else "member_removed", person["email"], subject, "\n".join(lines))
+
+
+def notify_event_invite(person, event, organizer):
+    when = f"{event['start_at'].replace('T', ' ')} – {event['end_at'][11:]}"
+    subject = f"Davet: {event['title']} ({when})"
+    lines = [
+        f"Merhaba {person['name']},",
+        "",
+        f"{organizer['name']} sizi bir {event['kind'].lower()}ya davet etti." if event["kind"] == "Toplantı"
+        else f"{organizer['name']} sizi bir etkinliğe davet etti.",
+        "",
+        f"Başlık : {event['title']}",
+        f"Zaman  : {when}",
+        f"Proje  : {event.get('project_name') or '-'}",
+        f"Yer    : {event.get('location') or '-'}",
+    ]
+    if event.get("description"):
+        lines += ["", event["description"]]
+    lines += ["", "Daveti TaskFlow > Takvim ekranından yanıtlayabilirsiniz.",
+              "", "Bu e-posta TaskFlow tarafından otomatik olarak gönderilmiştir."]
+    return send_mail("event_invite", person["email"], subject, "\n".join(lines))
+
+
 # --------------------------------------------------------------- sending
 def send_due_reminders(today=None):
     """Yarın teslim edilecek görevler için hatırlatma gönderir ve özet döner."""

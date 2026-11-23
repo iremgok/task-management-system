@@ -43,7 +43,7 @@ def test_legacy_database_is_migrated(tmp_path):
     app = create_app({"TESTING": True, "DATABASE": str(path)})
 
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     # Görevler proje içinde #1'den numaralandı (global id 3 ve 4 olsalar da)
     assert conn.execute("SELECT id, task_number FROM tasks ORDER BY id").fetchall() == [(3, 1), (4, 2)]
@@ -51,6 +51,12 @@ def test_legacy_database_is_migrated(tmp_path):
     # İlk üye Yürütücü oldu
     assert conn.execute("SELECT person_id, role FROM project_members ORDER BY id").fetchall() == [(1, "Yürütücü"), (2, "Üye")]
     assert conn.execute("SELECT COUNT(*) FROM people WHERE password_hash IS NULL").fetchone()[0] == 2
+    # v4: varsayılan pano sütunları, görevlerin sütunları, Proje Lideri ve proje sohbet grubu
+    assert conn.execute("SELECT name, is_default FROM project_columns WHERE project_id = 2 ORDER BY id").fetchall() == [
+        ("Yapılacak", 1), ("Devam Ediyor", 1), ("Tamamlandı", 1)]
+    assert conn.execute("SELECT COUNT(*) FROM tasks WHERE column_id IS NULL").fetchone()[0] == 0
+    assert conn.execute("SELECT leader_id, is_active FROM projects WHERE id = 2").fetchone() == (1, 1)
+    assert conn.execute("SELECT COUNT(*) FROM conversations WHERE project_id = 2").fetchone()[0] == 1
     conn.close()
 
     # Eski kişilerin şifresi yok: ilk kayıt olan kişi yönetici olur ve onlara şifre tanımlar
@@ -89,7 +95,7 @@ def test_v2_database_is_migrated(tmp_path):
 
     create_app({"TESTING": True, "DATABASE": str(path)})
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
     assert conn.execute("SELECT task_number FROM tasks ORDER BY id").fetchall() == [(1,), (2,)]
     conn.close()
 
