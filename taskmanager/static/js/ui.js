@@ -14,7 +14,7 @@ export function toast(message, type = "success", { duration } = {}) {
   const text = h("span", { class: "toast-text" });
   const el = h("div", { class: "toast" },
     iconBox, text,
-    h("button", { type: "button", class: "toast-close", "aria-label": "Bildirimi kapat", onclick: () => dismiss() }, icon("x", 14)),
+    h("button", { type: "button", class: "toast-close", "aria-label": "Bildirimi Kapat", onclick: () => dismiss() }, icon("x", 14)),
   );
   let timer;
 
@@ -571,7 +571,7 @@ export function createMultiSelect({ options = [], values = [], placeholder = "Ki
 
   function open() {
     if (trigger.disabled) return;
-    const search = h("input", { class: "input input-sm", type: "search", placeholder: "Ara…", "aria-label": "Listede ara" });
+    const search = h("input", { class: "input input-sm", type: "search", placeholder: "Ara…", "aria-label": "Listede Ara" });
     const list = h("div", { class: "multi-list", role: "listbox", "aria-multiselectable": "true" });
     const renderList = () => {
       const q = search.value.trim().toLocaleLowerCase("tr-TR");
@@ -636,7 +636,7 @@ export function createMultiSelect({ options = [], values = [], placeholder = "Ki
 export function createSwatchPicker({ colors, value, allowCustom = false, ariaLabel = "Renk", swatchClass = "" } = {}) {
   let current = value;
   const wrap = h("div", { class: "swatches", role: "radiogroup", "aria-label": ariaLabel });
-  const custom = allowCustom ? h("input", { type: "color", class: "swatch-custom", "aria-label": "Özel renk", value: /^#/.test(value) ? value : "#EDE9FE" }) : null;
+  const custom = allowCustom ? h("input", { type: "color", class: "swatch-custom", "aria-label": "Özel Renk", value: /^#/.test(value) ? value : "#EDE9FE" }) : null;
   const buttons = colors.map((c) => h("button", {
     type: "button", role: "radio", class: `swatch ${swatchClass}${swatchClass ? `-${c.value}` : ""}`.trim(),
     style: swatchClass ? null : `--swatch:${c.value}`, "data-value": c.value, "aria-label": c.label, title: c.label,
@@ -645,7 +645,7 @@ export function createSwatchPicker({ colors, value, allowCustom = false, ariaLab
   wrap.append(...buttons);
   if (custom) {
     custom.addEventListener("input", () => set(custom.value.toUpperCase()));
-    wrap.append(h("label", { class: "swatch-custom-wrap", title: "Özel renk" }, custom));
+    wrap.append(h("label", { class: "swatch-custom-wrap", title: "Özel Renk" }, custom));
   }
   function set(v) {
     current = v;

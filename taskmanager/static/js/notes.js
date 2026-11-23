@@ -18,7 +18,7 @@ export function mountNotes(root, ctx = {}) {
   let query = "";
   let sort = { key: "updated_at", dir: -1 };
 
-  const search = h("input", { class: "input input-sm", type: "search", placeholder: "Notlarda ara", "aria-label": "Notlarda ara", id: "noteSearch" });
+  const search = h("input", { class: "input input-sm", type: "search", placeholder: "Notlarda Ara", "aria-label": "Notlarda Ara", id: "noteSearch" });
   search.addEventListener("input", () => { query = trLower(search.value.trim()); render(); });
   const viewBtns = ["kanban", "table"].map((v) => h("button", {
     type: "button", class: "seg-tab", "data-view": v, id: v === "kanban" ? "notesKanbanBtn" : "notesTableBtn",
@@ -26,12 +26,12 @@ export function mountNotes(root, ctx = {}) {
   }, icon(v === "kanban" ? "columns" : "table", 15), v === "kanban" ? "Kanban" : "Tablo"));
   const body = h("div", { class: "notes-body" });
 
-  const padSlot = h("section", { class: "panel pad-panel", "aria-label": "Serbest not alanı" });
+  const padSlot = h("section", { class: "panel pad-panel", "aria-label": "Serbest Not Alanı" });
   mainView = h("div", { class: "view" },
     h("div", { class: "page-head" },
       h("div", {}, h("h1", { class: "page-title" }, "Notlar"), h("p", { class: "page-sub", id: "notesSub" }, "")),
       h("div", { class: "page-actions" },
-        h("button", { type: "button", class: "btn btn-primary", id: "newNoteBtn", onclick: () => openNoteModal(null) }, icon("plus", 16), "Yeni not")),
+        h("button", { type: "button", class: "btn btn-primary", id: "newNoteBtn", onclick: () => openNoteModal(null) }, icon("plus", 16), "Yeni Not")),
     ),
     padSlot,
     h("div", { class: "notes-toolbar" },
@@ -68,7 +68,7 @@ export function mountNotes(root, ctx = {}) {
   async function showPage(pageId) {
     let page;
     try { page = await Api.notePages.get(pageId); } catch (err) { toast(err.message, "error"); ctx.navigate?.("#/notes"); return; }
-    const title = h("input", { class: "page-title-input", id: "notePageTitle", type: "text", value: page.title, maxlength: "60", "aria-label": "Sayfa başlığı" });
+    const title = h("input", { class: "page-title-input", id: "notePageTitle", type: "text", value: page.title, maxlength: "60", "aria-label": "Sayfa Başlığı" });
     pad = createNotePad({ content: page.content, id: "notePagePad", minHeight: 360,
       save: (content) => Api.notePages.update(page.id, { content }) });
     let lastTitle = page.title;
@@ -82,17 +82,17 @@ export function mountNotes(root, ctx = {}) {
     title.addEventListener("blur", saveTitle);
     title.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); title.blur(); } });
     const remove = async () => {
-      const { confirmed } = await confirmDialog({ title: "Sayfayı sil", message: `"${lastTitle}" not sayfası silinecek.`,
-        confirmLabel: "Sayfayı sil", danger: true, onConfirm: () => Api.notePages.remove(page.id), success: "Not sayfası silindi." });
+      const { confirmed } = await confirmDialog({ title: "Sayfayı Sil", message: `"${lastTitle}" not sayfası silinecek.`,
+        confirmLabel: "Sayfayı Sil", danger: true, onConfirm: () => Api.notePages.remove(page.id), success: "Not sayfası silindi." });
       if (confirmed) { await ctx.reloadPages?.(); ctx.navigate?.("#/notes"); }
     };
     root.replaceChildren(h("div", { class: "view" },
       h("div", { class: "page-head" },
         h("div", { style: "min-width:0;flex:1" },
-          h("div", { class: "breadcrumb" }, h("a", { href: "#/notes" }, icon("sticky-note", 14), "Notlar"), icon("chevron-right", 14), "Not sayfası"),
+          h("div", { class: "breadcrumb" }, h("a", { href: "#/notes" }, icon("sticky-note", 14), "Notlar"), icon("chevron-right", 14), "Not Sayfası"),
           title),
         h("div", { class: "page-actions" },
-          h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "deleteNotePageBtn", onclick: remove }, icon("trash", 15), "Sayfayı sil"))),
+          h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "deleteNotePageBtn", onclick: remove }, icon("trash", 15), "Sayfayı Sil"))),
       h("section", { class: "panel pad-panel" }, pad.el)));
     pad.area.focus();
   }
@@ -173,17 +173,17 @@ export function mountNotes(root, ctx = {}) {
   function noteMenu(n, anchor) {
     openMenu(anchor, [
       { label: "Düzenle", icon: "pencil", onSelect: () => openNoteModal(n) },
-      { label: "Rengi değiştir", icon: "palette", onSelect: () => colorMenu(n, anchor) },
+      { label: "Rengi Değiştir", icon: "palette", onSelect: () => colorMenu(n, anchor) },
       { divider: true },
       { heading: "Taşı" },
       ...NOTE_STATUSES.filter((s) => s !== n.status).map((s) => ({ label: s, icon: STATUS_ICON[s], onSelect: () => move(n.id, s, null) })),
       { divider: true },
-      { label: "Notu sil", icon: "trash", danger: true, onSelect: () => remove(n) },
+      { label: "Notu Sil", icon: "trash", danger: true, onSelect: () => remove(n) },
     ]);
   }
 
   function colorMenu(n, anchor) {
-    openMenu(anchor, [{ heading: "Not rengi" }, ...NOTE_COLORS.map((c) => ({
+    openMenu(anchor, [{ heading: "Not Rengi" }, ...NOTE_COLORS.map((c) => ({
       label: c.label, dot: `note-dot note-${c.value}`, onSelect: () => update(n, { color: c.value }),
     }))]);
   }
@@ -202,7 +202,7 @@ export function mountNotes(root, ctx = {}) {
 
   async function remove(n) {
     const { confirmed } = await confirmDialog({
-      title: "Notu sil", message: `"${n.title}" notu silinecek.`, confirmLabel: "Notu sil", danger: true,
+      title: "Notu Sil", message: `"${n.title}" notu silinecek.`, confirmLabel: "Notu Sil", danger: true,
       onConfirm: () => Api.notes.remove(n.id), success: "Not silindi.",
     });
     if (confirmed) await load();
@@ -223,16 +223,16 @@ export function openNoteEditor({ note = null, status = NOTE_STATUSES[0], date = 
     const id = "note-form";
     const title = h("input", { id: `${id}-title`, class: "input", type: "text", autocomplete: "off", value: note?.title ?? "", placeholder: "Not başlığı" });
     const content = h("textarea", { id: `${id}-content`, class: "input", rows: "6", value: note?.content ?? "", placeholder: "Not içeriği…" });
-    const color = createSwatchPicker({ colors: NOTE_COLORS, value: note?.color ?? "yellow", swatchClass: "note-swatch note", ariaLabel: "Not rengi" });
+    const color = createSwatchPicker({ colors: NOTE_COLORS, value: note?.color ?? "yellow", swatchClass: "note-swatch note", ariaLabel: "Not Rengi" });
     const noteDate = h("input", { id: `${id}-date`, class: "input", type: "date", value: note ? (note.note_date ?? "") : (date ?? "") });
     const form = h("form", { id, class: "form-stack", novalidate: true },
       field({ label: "Başlık", control: title, name: "title", required: true }),
       field({ label: "İçerik", control: content, name: "content" }),
-      field({ label: "Takvim tarihi", control: noteDate, name: "note_date", hint: "Tarih verilirse not takvimde de görünür" }),
+      field({ label: "Takvim Tarihi", control: noteDate, name: "note_date", hint: "Tarih verilirse not takvimde de görünür" }),
       field({ label: "Renk", control: color.el, name: "color" }));
     const errors = createFormErrors(form);
-    const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, note ? "Kaydet" : "Not ekle");
-    const modal = openModal({ title: note ? "Notu düzenle" : "Yeni not", description: note ? null : `"${status}" sütununa eklenecek.`, size: "sm", body: form,
+    const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, note ? "Kaydet" : "Not Ekle");
+    const modal = openModal({ title: note ? "Notu Düzenle" : "Yeni Not", description: note ? null : `"${status}" sütununa eklenecek.`, size: "sm", body: form,
       footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), submit], initialFocus: title });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();

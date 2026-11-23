@@ -13,9 +13,9 @@
 <div class="app" id="app">
 
   <!-- ================= Sol menü (daraltılabilir + genişliği ayarlanabilir) ================= -->
-  <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+  <aside class="sidebar" id="sidebar" aria-label="Ana Menü">
     <button type="button" class="sidebar-toggle collapse-toggle" id="collapseBtn" aria-controls="sidebar" aria-expanded="true"
-            aria-label="Menüyü daralt" data-tooltip="Menüyü daralt" data-tooltip-placement="right">
+            aria-label="Menüyü Daralt" data-tooltip="Menüyü Daralt" data-tooltip-placement="right">
       <span data-icon="chevrons-left" data-size="15" class="collapse-icon"></span>
     </button>
     <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-controls="sidebar"
@@ -36,7 +36,7 @@
           <div class="nav-section-head">
             <span id="projectsToggleSlot" class="nav-toggle-slot"></span>
             <span class="nav-section-title">Projelerim</span>
-            <button type="button" id="newProjectBtn" class="btn btn-ghost btn-xs nav-add" aria-label="Yeni proje" data-tooltip="Yeni proje" data-tooltip-placement="right">
+            <button type="button" id="newProjectBtn" class="btn btn-ghost btn-xs nav-add" aria-label="Yeni Proje" data-tooltip="Yeni Proje" data-tooltip-placement="right">
               <span data-icon="plus" data-size="16"></span>
             </button>
           </div>
@@ -72,7 +72,7 @@
 
       <div class="sidebar-foot">
         <button type="button" class="user-chip" id="userChip" data-tooltip-placement="right" data-tooltip-collapsed-only aria-label="Hesabım"></button>
-        <button type="button" class="btn btn-ghost btn-icon btn-sm logout-btn" id="logoutBtn" aria-label="Hesaptan çık" data-tooltip="Hesaptan çık" data-tooltip-placement="right">
+        <button type="button" class="btn btn-ghost btn-icon btn-sm logout-btn" id="logoutBtn" aria-label="Hesaptan Çık" data-tooltip="Hesaptan Çık" data-tooltip-placement="right">
           <span data-icon="logout" data-size="17"></span>
         </button>
       </div>
@@ -83,7 +83,7 @@
   <!-- ================= Ana alan ================= -->
   <div class="main">
     <header class="mobile-bar">
-      <button type="button" class="btn btn-ghost btn-icon" id="menuBtn" aria-label="Menüyü aç" aria-controls="sidebar">
+      <button type="button" class="btn btn-ghost btn-icon" id="menuBtn" aria-label="Menüyü Aç" aria-controls="sidebar">
         <span data-icon="menu" data-size="20"></span>
       </button>
       <span class="mobile-title" id="mobileTitle">{{ app_name }}</span>
@@ -97,10 +97,9 @@
         <div class="page-head">
           <div style="min-width:0">
             <h1 class="page-title">Üzerimdeki Projeler</h1>
-            <p class="page-sub" id="projectsSub"></p>
           </div>
           <div class="page-actions">
-            <button type="button" class="btn btn-primary" id="projectsNewBtn"><span data-icon="plus" data-size="16"></span> Yeni proje</button>
+            <button type="button" class="btn btn-primary" id="projectsNewBtn"><span data-icon="plus" data-size="16"></span> Yeni Proje</button>
           </div>
         </div>
         <div class="project-cards" id="projectCards"></div>
@@ -127,7 +126,7 @@
           </div>
         </div>
 
-        <section class="stats" id="stats" aria-label="Proje istatistikleri"></section>
+        <section class="stats" id="stats" aria-label="Proje İstatistikleri"></section>
 
         <!-- Proje üyeleri: varsayılan olarak yalnızca adlar; tıklayınca ayrıntı -->
         <section class="members-strip" aria-labelledby="membersHeading">
@@ -138,7 +137,7 @@
           </div>
           <div class="member-list" id="memberList"></div>
           <button type="button" class="member-add-btn" id="toggleMemberAdd" aria-expanded="false" aria-controls="memberAddCollapse"
-                  aria-label="Projeye kişi ekle" data-tooltip="Kişi ekle" hidden>
+                  aria-label="Projeye Kişi Ekle" data-tooltip="Kişi Ekle" hidden>
             <span data-icon="plus" data-size="18"></span>
           </button>
         </section>
@@ -153,14 +152,14 @@
             <div class="toolbar">
               <div class="input-icon">
                 <span data-icon="search" data-size="16"></span>
-                <input type="search" class="input input-sm" id="taskSearch" placeholder="Görev ara veya #numara" aria-label="Görev ara">
+                <input type="search" class="input input-sm" id="taskSearch" placeholder="Görev Ara veya #numara" aria-label="Görev Ara">
               </div>
               <div id="filterSlots" style="display:contents"></div>
               <button type="button" class="btn btn-ghost btn-sm" id="clearFilters" hidden><span data-icon="x" data-size="15"></span> Temizle</button>
             </div>
             <div class="section-actions">
-              <button type="button" class="btn btn-primary btn-sm toggle-form" id="toggleTaskForm" aria-expanded="false" aria-controls="taskFormCollapse" data-tooltip="Yeni görev ekle">
-                <span data-icon="plus" data-size="17"></span><span class="btn-label">Yeni görev</span>
+              <button type="button" class="btn btn-primary btn-sm toggle-form" id="toggleTaskForm" aria-expanded="false" aria-controls="taskFormCollapse" data-tooltip="Yeni Görev Ekle">
+                <span data-icon="plus" data-size="17"></span><span class="btn-label">Yeni Görev</span>
               </button>
             </div>
           </div>
@@ -169,7 +168,7 @@
             <div class="collapse-inner">
               <div class="panel member-add-panel">
                 <div class="panel-head">
-                  <div class="panel-title"><span data-icon="user-plus" data-size="17"></span><h2>Projeye kişi ekle</h2></div>
+                  <div class="panel-title"><span data-icon="user-plus" data-size="17"></span><h2>Projeye Kişi Ekle</h2></div>
                   <span class="muted-text" id="memberAddHint"></span>
                 </div>
                 <div class="panel-body">

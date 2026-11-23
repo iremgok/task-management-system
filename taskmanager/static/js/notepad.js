@@ -15,7 +15,7 @@ function lineBounds(value, pos) {
  * @param save(content) Promise döner; içerik değiştikçe gecikmeli çağrılır
  */
 export function createNotePad({ content = "", save, placeholder = "Yazmaya başlayın…", id = "notePad", minHeight = 160 } = {}) {
-  const area = h("textarea", { class: "note-pad", id, placeholder, spellcheck: "true", "aria-label": "Not metni", value: content, style: `min-height:${minHeight}px` });
+  const area = h("textarea", { class: "note-pad", id, placeholder, spellcheck: "true", "aria-label": "Not Metni", value: content, style: `min-height:${minHeight}px` });
   const status = h("span", { class: "pad-status", "aria-live": "polite" });
   const btn = (label, iconName, onClick, testId) => h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": label, "data-tooltip": label, id: testId, onclick: onClick }, icon(iconName, 16));
 
@@ -75,9 +75,9 @@ export function createNotePad({ content = "", save, placeholder = "Yazmaya başl
   area.addEventListener("blur", () => { if (timer) flush(); });
 
   const el = h("div", { class: "pad" },
-    h("div", { class: "pad-toolbar", role: "toolbar", "aria-label": "Metin biçimi" },
-      btn("Madde listesi", "list", () => toggleList("bullet"), `${id}-bullet`),
-      btn("Numaralı liste", "list-ordered", () => toggleList("number"), `${id}-number`),
+    h("div", { class: "pad-toolbar", role: "toolbar", "aria-label": "Metin Biçimi" },
+      btn("Madde Listesi", "list", () => toggleList("bullet"), `${id}-bullet`),
+      btn("Numaralı Liste", "list-ordered", () => toggleList("number"), `${id}-number`),
       status),
     area);
   return {

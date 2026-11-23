@@ -11,9 +11,9 @@ import { avatar, collator, h, icon, storage, trLower } from "./dom.js";
 import { confirmDialog, createSelect, runAction, toast } from "./ui.js";
 
 const METRICS = [
-  { key: "done_count", label: "Tamamlanan görev", unit: "görev", format: (v) => String(v) },
-  { key: "done_points", label: "Kazanılan puan", unit: "puan", format: (v) => String(v) },
-  { key: "late_rate", label: "Gecikme oranı", unit: "%", format: (v) => `%${v}` },
+  { key: "done_count", label: "Tamamlanan Görev", unit: "görev", format: (v) => String(v) },
+  { key: "done_points", label: "Kazanılan Puan", unit: "puan", format: (v) => String(v) },
+  { key: "late_rate", label: "Gecikme Oranı", unit: "%", format: (v) => `%${v}` },
 ];
 
 export function mountPeople(root, ctx) {
@@ -27,19 +27,18 @@ export function mountPeople(root, ctx) {
   let editing = false;
   const selected = new Set();
 
-  const search = h("input", { class: "input input-sm", type: "search", placeholder: "İsim, e-posta veya telefon ara…", "aria-label": "Kişi ara", id: "peopleSearch" });
+  const search = h("input", { class: "input input-sm", type: "search", placeholder: "İsim, e-posta veya telefon ara…", "aria-label": "Kişi Ara", id: "peopleSearch" });
   search.addEventListener("input", () => { query = trLower(search.value.trim()); renderList(); });
   const statusFilter = createSelect({ id: "peopleStatusFilter", size: "sm", ariaLabel: "Durum filtresi", value: filter,
     options: [{ value: "all", label: "Tümü", icon: "users" }, { value: "active", label: "Aktif", icon: "check-circle" }, { value: "inactive", label: "Pasif", icon: "archive" }],
     onChange: (v) => { filter = v; selected.clear(); loadPeople(); } });
-  const addBtn = h("button", { type: "button", class: "btn btn-primary btn-sm", id: "addUserBtn", onclick: () => ctx.editPerson(null) }, icon("plus", 16), "Yeni kullanıcı");
+  const addBtn = h("button", { type: "button", class: "btn btn-primary btn-sm", id: "addUserBtn", onclick: () => ctx.editPerson(null) }, icon("plus", 16), "Yeni Kullanıcı");
   const editBtn = h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "peopleEditBtn", "aria-pressed": "false",
     onclick: () => setEditing(!editing) });
   const bulkBtn = h("button", { type: "button", class: "btn btn-danger btn-sm", id: "bulkDeleteBtn", onclick: bulkDelete });
   const editBar = h("div", { class: "edit-bar", id: "peopleEditBar" },
     h("span", { class: "muted-text" }, "Kişiyi düzenlemek için üzerine tıklayın, toplu silmek için kutuları işaretleyin."), bulkBtn);
   const list = h("div", { class: "people-list" });
-  const sub = h("p", { class: "page-sub" });
   const perfBody = h("div", { class: "perf-body" });
   const perfTabs = METRICS.map((m) => h("button", { type: "button", class: "seg-tab", "data-metric": m.key,
     onclick: () => { metric = m.key; storage.set("perfMetric", m.key); renderPerf(); } }, m.label));
@@ -53,7 +52,7 @@ export function mountPeople(root, ctx) {
 
   const peoplePanel = h("section", { class: "panel", id: "peoplePanel", role: "tabpanel" },
     h("div", { class: "panel-head" },
-      h("div", { class: "panel-title" }, icon("users", 17), h("h2", {}, "Kişi listesi"), h("span", { class: "count-badge", id: "peopleListCount" }, "0")),
+      h("div", { class: "panel-title" }, icon("users", 17), h("h2", {}, "Kişi Listesi"), h("span", { class: "count-badge", id: "peopleListCount" }, "0")),
       h("div", { class: "people-toolbar" },
         h("div", { class: "input-icon" }, icon("search", 16), search),
         statusFilter.el, editBtn, addBtn)),
@@ -62,7 +61,7 @@ export function mountPeople(root, ctx) {
   const perfPanel = h("section", { class: "panel perf-panel", id: "perfPanel", role: "tabpanel", "aria-labelledby": "perfTitle" },
     h("div", { class: "panel-head" },
       h("div", {},
-        h("div", { class: "panel-title" }, icon("chart", 17), h("h2", { id: "perfTitle" }, "Performans analizi")),
+        h("div", { class: "panel-title" }, icon("chart", 17), h("h2", { id: "perfTitle" }, "Performans Analizi")),
         perfSub),
       h("div", { class: "perf-controls" },
         h("div", { class: "seg-tabs", role: "group", "aria-label": "Ölçü" }, perfTabs),
@@ -71,9 +70,9 @@ export function mountPeople(root, ctx) {
 
   root.replaceChildren(
     h("div", { class: "page-head" },
-      h("div", {}, h("h1", { class: "page-title" }, "Kişiler"), sub),
+      h("div", {}, h("h1", { class: "page-title" }, "Kişiler")),
     ),
-    h("div", { class: "seg-tabs section-tabs", role: "tablist", "aria-label": "Kişiler bölümleri" }, sectionTabs),
+    h("div", { class: "seg-tabs section-tabs", role: "tablist", "aria-label": "Kişiler Bölümleri" }, sectionTabs),
     peoplePanel,
     perfPanel,
   );
@@ -91,7 +90,7 @@ export function mountPeople(root, ctx) {
     editing = on && ctx.isAdmin();
     selected.clear();
     editBtn.setAttribute("aria-pressed", String(editing));
-    editBtn.replaceChildren(icon(editing ? "check" : "pencil", 15), editing ? "Düzenlemeyi bitir" : "Düzenle");
+    editBtn.replaceChildren(icon(editing ? "check" : "pencil", 15), editing ? "Düzenlemeyi Bitir" : "Düzenle");
     renderList();
   }
 
@@ -164,8 +163,6 @@ export function mountPeople(root, ctx) {
   }
 
   function renderList() {
-    const active = people.filter((p) => p.is_active).length;
-    sub.textContent = `Sistemde kayıtlı ${active} aktif kişi, alfabetik sırada`;
     const shown = people.filter((p) => !query || [p.name, p.email, p.phone].some((v) => trLower(v).includes(query)));
     root.querySelector("#peopleListCount").textContent = String(shown.length);
     editBar.hidden = !editing;
@@ -214,8 +211,8 @@ export function mountPeople(root, ctx) {
 
   async function activate(p) {
     const { confirmed } = await confirmDialog({
-      title: "Kişiyi aktif et", message: `${p.name} yeniden aktif edilsin mi?`, details: ["Kişi tekrar giriş yapabilir ve projelere eklenebilir."],
-      confirmLabel: "Aktif et", onConfirm: () => Api.people.activate(p.id), success: `${p.name} yeniden aktif.`,
+      title: "Kişiyi Aktif Et", message: `${p.name} yeniden aktif edilsin mi?`, details: ["Kişi tekrar giriş yapabilir ve projelere eklenebilir."],
+      confirmLabel: "Aktif Et", onConfirm: () => Api.people.activate(p.id), success: `${p.name} yeniden aktif.`,
     });
     if (confirmed) { await ctx.reloadPeople(); loadPeople(); }
   }
@@ -280,8 +277,8 @@ export function mountPeople(root, ctx) {
   function table() {
     const rows = [...perf.people].sort((a, b) => collator.compare(a.name, b.name));
     return h("div", { class: "table-wrap" }, h("table", { class: "data-table perf-table" },
-      h("caption", { class: "sr-only" }, "Kişi performans tablosu"),
-      h("thead", {}, h("tr", {}, ["Kişi", "Görev", "Tamamlanan", "Kazanılan puan", "Toplam puan", "Geciken", "Gecikme oranı"].map((t) => h("th", { scope: "col" }, t)))),
+      h("caption", { class: "sr-only" }, "Kişi Performans Tablosu"),
+      h("thead", {}, h("tr", {}, ["Kişi", "Görev", "Tamamlanan", "Kazanılan Puan", "Toplam Puan", "Geciken", "Gecikme Oranı"].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", {}, rows.map((r) => h("tr", {},
         h("td", {}, h("span", { class: "tp-person" }, avatar(r, "xs"), r.name)),
         h("td", { class: "num" }, String(r.total_tasks)),

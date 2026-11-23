@@ -9,7 +9,7 @@ import { openNoteEditor } from "./notes.js";
 import { confirmDialog, createMultiSelect, createSelect, openModal, runAction, toast } from "./ui.js";
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-const RESPONSE_LABEL = { "Bekliyor": "Yanıt bekleniyor", "Katılıyor": "Katılıyor", "Katılmıyor": "Katılmıyor" };
+const RESPONSE_LABEL = { "Bekliyor": "Yanıt Bekleniyor", "Katılıyor": "Katılıyor", "Katılmıyor": "Katılmıyor" };
 const dayFmt = { format: (d) => dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(d) };
 const ZOOM_LEVELS = 4; // 0: küçük … 3: çok büyük
 
@@ -23,23 +23,22 @@ export function mountCalendar(root, ctx) {
 
   const title = h("h2", { class: "cal-month", id: "calMonth", "aria-live": "polite" });
   const grid = h("div", { class: "cal-grid", role: "grid", "aria-labelledby": "calMonth" });
-  const agenda = h("aside", { class: "cal-agenda panel", "aria-label": "Seçili günün etkinlikleri" });
+  const agenda = h("aside", { class: "cal-agenda panel", "aria-label": "Seçili Günün Etkinlikleri" });
 
   root.replaceChildren(
     h("div", { class: "page-head" },
-      h("div", {}, h("h1", { class: "page-title" }, "Takvim"),
-        h("p", { class: "page-sub" }, "Toplantılarınız ve davet edildiğiniz etkinlikler")),
+      h("div", {}, h("h1", { class: "page-title" }, "Takvim")),
       h("div", { class: "page-actions" },
-        h("button", { type: "button", class: "btn btn-secondary", id: "newCalendarNoteBtn", onclick: () => addNote(selected) }, icon("sticky-note", 16), "Takvime not ekle"),
-        h("button", { type: "button", class: "btn btn-primary", id: "newEventBtn", onclick: () => openEventModal(null, selected) }, icon("plus", 16), "Yeni toplantı")),
+        h("button", { type: "button", class: "btn btn-secondary", id: "newCalendarNoteBtn", onclick: () => addNote(selected) }, icon("sticky-note", 16), "Takvime Not Ekle"),
+        h("button", { type: "button", class: "btn btn-primary", id: "newEventBtn", onclick: () => openEventModal(null, selected) }, icon("plus", 16), "Yeni Toplantı")),
     ),
     h("div", { class: "cal-layout" },
       h("section", { class: "panel cal-main" },
         h("div", { class: "cal-toolbar" },
-          h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Önceki ay", id: "calPrev", onclick: () => shift(-1) }, icon("chevron-left", 18)),
+          h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Önceki Ay", id: "calPrev", onclick: () => shift(-1) }, icon("chevron-left", 18)),
           title,
-          h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Sonraki ay", id: "calNext", onclick: () => shift(1) }, icon("chevron-right", 18)),
-          h("div", { class: "cal-zoom", role: "group", "aria-label": "Takvim boyutu" },
+          h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Sonraki Ay", id: "calNext", onclick: () => shift(1) }, icon("chevron-right", 18)),
+          h("div", { class: "cal-zoom", role: "group", "aria-label": "Takvim Boyutu" },
             h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", id: "calZoomOut", "aria-label": "Küçült", "data-tooltip": "Küçült", onclick: () => setZoom(zoom - 1) }, icon("zoom-out", 17)),
             h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", id: "calZoomIn", "aria-label": "Büyüt", "data-tooltip": "Büyüt", onclick: () => setZoom(zoom + 1) }, icon("zoom-in", 17))),
           h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: goToday }, "Bugün"),
@@ -151,7 +150,7 @@ export function mountCalendar(root, ctx) {
     agenda.replaceChildren(
       h("div", { class: "panel-head" },
         h("div", { class: "panel-title" }, icon("calendar", 17), h("h2", { id: "agendaTitle" }, dayFmt.format(parseLocalDateTime(`${selected}T00:00`)))),
-        h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Bu güne toplantı ekle", "data-tooltip": "Bu güne ekle",
+        h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm", "aria-label": "Bu Güne Toplantı Ekle", "data-tooltip": "Bu Güne Ekle",
           onclick: () => openEventModal(null, selected) }, icon("plus", 17))),
       h("div", { class: "panel-body agenda-list" },
         special.map((s) => h("div", { class: `agenda-special special-${s.kind}` }, h("span", { class: `special-badge special-${s.kind}` }, icon(s.icon, 13)),
@@ -164,8 +163,8 @@ export function mountCalendar(root, ctx) {
           n.content ? h("p", {}, n.content) : null)),
         !list.length && !dayNotes.length ? h("div", { class: "agenda-empty" }, h("p", {}, "Bu gün için planlanmış bir şey yok."),
           h("div", { class: "agenda-empty-actions" },
-            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => openEventModal(null, selected) }, icon("plus", 15), "Toplantı planla"),
-            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => addNote(selected) }, icon("sticky-note", 15), "Not ekle"))) : null),
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => openEventModal(null, selected) }, icon("plus", 15), "Toplantı Planla"),
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => addNote(selected) }, icon("sticky-note", 15), "Not Ekle"))) : null),
     );
   }
 
@@ -197,7 +196,7 @@ export function mountCalendar(root, ctx) {
   }
 
   async function removeEvent(e) {
-    const { confirmed } = await confirmDialog({ title: "Toplantıyı sil", message: `"${e.title}" takvimden silinecek.`,
+    const { confirmed } = await confirmDialog({ title: "Toplantıyı Sil", message: `"${e.title}" takvimden silinecek.`,
       details: ["Davetlilerin takviminden de kaldırılır."], confirmLabel: "Sil", danger: true,
       onConfirm: () => Api.events.remove(e.id), success: "Silindi." });
     if (confirmed) load();
@@ -239,12 +238,12 @@ export function mountCalendar(root, ctx) {
       field({ label: "Bitiş", control: end, name: "end_at", required: true }),
       field({ label: "Proje", control: project.el, forId: project.trigger.id, name: "project_id", span: 2 }),
       field({ label: "Davetliler", control: attendees.el, forId: attendees.trigger.id, name: "attendee_ids", span: 2, hint: attendeeHint }),
-      field({ label: "Yer / bağlantı", control: location, name: "location", span: 4 }),
+      field({ label: "Yer / Bağlantı", control: location, name: "location", span: 4 }),
       field({ label: "Açıklama", control: desc, name: "description", span: 4 }),
     );
     const errors = createFormErrors(form);
-    const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, event ? "Kaydet" : "Toplantı oluştur");
-    const modal = openModal({ title: event ? "Toplantıyı düzenle" : "Yeni toplantı / etkinlik",
+    const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, event ? "Kaydet" : "Toplantı Oluştur");
+    const modal = openModal({ title: event ? "Toplantıyı Düzenle" : "Yeni Toplantı / Etkinlik",
       description: "Davetlilere e-posta ile bildirim gönderilir.", size: "lg", body: form,
       footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), submit], initialFocus: titleIn });
 

@@ -3,8 +3,8 @@
 // (yalnızca yeni mesajlar çekilir: ?after=<son id>).
 import { Api } from "./api.js";
 import { LIMITS } from "./constants.js";
-import { avatar, colorFor, formatDateTime, h, icon, initials, sortByName, trLower } from "./dom.js";
-import { createSelect, openModal, runAction, toast } from "./ui.js";
+import { avatar, colorFor, formatDateTime, h, icon, initials, storage, trLower } from "./dom.js";
+import { runAction, toast } from "./ui.js";
 
 const timeFmt = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
 const dayFmt = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" });
@@ -19,15 +19,12 @@ export function mountMessages(root, ctx) {
 
   const listEl = h("div", { class: "conv-list", role: "list", id: "convList" });
   const threadEl = h("section", { class: "thread", "aria-live": "polite" });
-  const search = h("input", { class: "input input-sm", type: "search", placeholder: "Sohbet ara", "aria-label": "Sohbet ara" });
+  const search = h("input", { class: "input input-sm", type: "search", placeholder: "Sohbet Ara", "aria-label": "Sohbet Ara" });
   search.addEventListener("input", () => { query = trLower(search.value.trim()); renderList(); });
 
   root.replaceChildren(
     h("div", { class: "page-head" },
-      h("div", {}, h("h1", { class: "page-title" }, "Mesajlarım"),
-        h("p", { class: "page-sub" }, "Proje grupları ve birebir mesajlar")),
-      h("div", { class: "page-actions" },
-        h("button", { type: "button", class: "btn btn-primary", id: "newMessageBtn", onclick: newDirect }, icon("plus", 16), "Yeni mesaj")),
+      h("div", {}, h("h1", { class: "page-title" }, "Mesajlarım")),
     ),
     h("div", { class: "messenger panel" },
       h("aside", { class: "conv-pane" }, h("div", { class: "conv-search input-icon" }, icon("search", 16), search), listEl),
@@ -53,7 +50,7 @@ export function mountMessages(root, ctx) {
     const section = (label, items) => (items.length ? [h("div", { class: "conv-section" }, label), ...items.map(convItem)] : []);
     const groups = shown.filter((c) => c.kind === "project");
     const dms = shown.filter((c) => c.kind === "dm");
-    listEl.replaceChildren(...section("Proje grupları", groups), ...section("Birebir", dms));
+    listEl.replaceChildren(...section("Proje Grupları", groups), ...section("Birebir", dms));
     if (!shown.length) listEl.append(h("div", { class: "list-empty" }, query ? "Sonuç yok." : "Henüz sohbet yok."));
   }
 
@@ -79,8 +76,10 @@ export function mountMessages(root, ctx) {
     const input = h("textarea", { class: "input composer-input", rows: "1", id: "messageInput", placeholder: "Mesaj yazın… (Enter: gönder, Shift+Enter: yeni satır)", "aria-label": "Mesaj", maxlength: String(LIMITS.message) });
     const send = h("button", { type: "submit", class: "btn btn-primary btn-icon", id: "sendMessageBtn", "aria-label": "Gönder" }, icon("send", 17));
     const form = h("form", { class: "composer", novalidate: true }, input, send);
-    const autosize = () => { input.style.height = "auto"; input.style.height = `${Math.min(input.scrollHeight, 160)}px`; };
-    input.addEventListener("input", autosize);
+    // Mesaj alanı alt kenarından sürüklenerek büyütülüp küçültülür; seçilen yükseklik hatırlanır.
+    const savedHeight = Number(storage.get("composerHeight"));
+    if (savedHeight) input.style.height = `${savedHeight}px`;
+    new ResizeObserver(() => { if (input.offsetHeight) storage.set("composerHeight", input.offsetHeight); }).observe(input);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -90,7 +89,6 @@ export function mountMessages(root, ctx) {
       const r = await runAction(() => Api.messages.send(c.id, body), { button: send });
       if (r.ok) {
         input.value = "";
-        autosize();
         appendMessages([r.data]);
         loadConversations().catch(() => {});
         input.focus();
@@ -98,7 +96,7 @@ export function mountMessages(root, ctx) {
     });
     threadEl.replaceChildren(
       h("header", { class: "thread-head" },
-        h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm thread-back", "aria-label": "Sohbetlere dön", onclick: () => ctx.navigate("#/messages") }, icon("chevron-left", 18)),
+        h("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm thread-back", "aria-label": "Sohbetlere Dön", onclick: () => ctx.navigate("#/messages") }, icon("chevron-left", 18)),
         convAvatar(c, "sm"),
         h("div", { style: "min-width:0" },
           h("h2", { class: "thread-title" }, title(c)),
@@ -184,19 +182,6 @@ export function mountMessages(root, ctx) {
       timers.push(setInterval(poll, 3000));
     }
     timers.push(setInterval(() => { if (!document.hidden) loadConversations().catch(() => {}); }, 10000));
-  }
-
-  function newDirect() {
-    const people = sortByName(ctx.people().filter((p) => p.id !== ctx.me().id));
-    const sel = createSelect({ id: "dmPerson", ariaLabel: "Kişi", placeholder: "Kişi seçin", options: people.map((p) => ({ value: p.id, label: p.name, avatar: p })) });
-    const go = h("button", { type: "button", class: "btn btn-primary", id: "dmStart" }, icon("message", 15), "Sohbeti aç");
-    const modal = openModal({ title: "Yeni mesaj", size: "sm", body: h("div", { class: "form-stack" }, sel.el),
-      footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), go], initialFocus: sel.trigger });
-    go.addEventListener("click", async () => {
-      if (!sel.value) { sel.setInvalid(true); return; }
-      const r = await runAction(() => Api.messages.direct(Number(sel.value)), { button: go });
-      if (r.ok) { modal.close(); ctx.navigate(`#/messages/${r.data.id}`); }
-    });
   }
 
   return { open, stop };

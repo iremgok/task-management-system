@@ -59,11 +59,11 @@ export function createFormErrors(root) {
 export function passwordInput({ id, placeholder = "••••••••", autocomplete = "current-password" } = {}) {
   const input = h("input", { id, class: "input", type: "password", autocomplete, placeholder, maxlength: "128" });
   const toggle = h("button", {
-    type: "button", class: "input-affix", "aria-label": "Şifreyi göster", tabindex: "-1",
+    type: "button", class: "input-affix", "aria-label": "Şifreyi Göster", tabindex: "-1",
     onclick: () => {
       const show = input.type === "password";
       input.type = show ? "text" : "password";
-      toggle.setAttribute("aria-label", show ? "Şifreyi gizle" : "Şifreyi göster");
+      toggle.setAttribute("aria-label", show ? "Şifreyi Gizle" : "Şifreyi Göster");
       toggle.replaceChildren(icon(show ? "eye-off" : "eye", 16));
     },
   }, icon("eye", 16));
@@ -103,12 +103,12 @@ export function openProjectModal({ project = null, people = [], me = null, onSav
     placeholder: "Örn. Mobil Uygulama v3", value: project?.name ?? "",
   });
   const counter = withCounter(input, LIMITS.projectName);
-  const type = createSelect({ id: `${formId}-type`, ariaLabel: "Proje türü", value: project?.project_type ?? "Yazılım",
+  const type = createSelect({ id: `${formId}-type`, ariaLabel: "Proje Türü", value: project?.project_type ?? "Yazılım",
     options: PROJECT_TYPES.map((t) => ({ value: t, label: t, icon: "briefcase" })) });
   const personOptions = sortByName(people).map((p) => ({ value: p.id, label: p.name, avatar: p }));
   const leader = createSelect({ id: `${formId}-leader`, ariaLabel: "Proje Lideri", options: personOptions,
     value: project?.leader_id ?? me?.id ?? "" });
-  const members = project ? null : createMultiSelect({ id: `${formId}-members`, ariaLabel: "Proje üyeleri",
+  const members = project ? null : createMultiSelect({ id: `${formId}-members`, ariaLabel: "Proje Üyeleri",
     placeholder: "Projeye eklenecek kişileri seçin",
     options: personOptions.filter((o) => o.value !== me?.id) });
   const description = h("textarea", { id: `${formId}-desc`, class: "input", rows: "4",
@@ -116,27 +116,27 @@ export function openProjectModal({ project = null, people = [], me = null, onSav
   const descCounter = withCounter(description, LIMITS.projectDescription);
 
   const form = h("form", { id: formId, class: "form-grid form-grid-2", novalidate: true },
-    field({ label: "Proje adı", control: input, name: "name", required: true, aside: counter, span: 4 }),
-    field({ label: "Proje türü", control: type.el, forId: type.trigger.id, name: "project_type" }),
+    field({ label: "Proje Adı", control: input, name: "name", required: true, aside: counter, span: 4 }),
+    field({ label: "Proje Türü", control: type.el, forId: type.trigger.id, name: "project_type" }),
     field({ label: "Proje Lideri", control: leader.el, forId: leader.trigger.id, name: "leader_id",
       hint: "Kişi ekleyip çıkarabilir, görev açıp kapatabilir" }),
-    members ? field({ label: "Proje üyeleri", control: members.el, forId: members.trigger.id, name: "member_ids", span: 4 }) : null,
-    field({ label: "Proje açıklaması", control: description, name: "description", aside: descCounter, span: 4 }),
+    members ? field({ label: "Proje Üyeleri", control: members.el, forId: members.trigger.id, name: "member_ids", span: 4 }) : null,
+    field({ label: "Proje Açıklaması", control: description, name: "description", aside: descCounter, span: 4 }),
   );
   const errors = createFormErrors(form);
 
   const danger = project && onArchive ? h("div", { class: "danger-zone" },
     h("div", {},
-      h("strong", {}, "Projeyi pasife al"),
+      h("strong", {}, "Projeyi Pasife Al"),
       h("p", { class: "muted-text" }, "Proje listelerden kaldırılır; görevleri, üyeleri ve mesajları silinmez ve geri alınabilir."),
     ),
     h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "archiveProjectBtn",
       onclick: () => onArchive(project, modal) }, icon("trash", 15), "Projeyi Sil"),
   ) : null;
 
-  const submit = h("button", { type: "submit", form: formId, class: "btn btn-primary" }, project ? "Kaydet" : "Proje oluştur");
+  const submit = h("button", { type: "submit", form: formId, class: "btn btn-primary" }, project ? "Kaydet" : "Proje Oluştur");
   const modal = openModal({
-    title: project ? "Projeyi düzenle" : "Yeni proje",
+    title: project ? "Projeyi Düzenle" : "Yeni Proje",
     description: project ? null : "Projeyi oluşturan kişi ve Proje Lideri, projenin Yürütücüsü olur.",
     size: "md",
     body: h("div", { class: "form-stack" }, form, danger),
@@ -184,7 +184,7 @@ export function openPersonModal({ person = null, project = null, currentUserId =
   const email = h("input", { id: `${formId}-email`, class: "input", type: "email", autocomplete: "off", placeholder: "ornek@sirket.com", value: person?.email ?? "" });
   const phone = h("input", { id: `${formId}-phone`, class: "input", type: "tel", autocomplete: "off", placeholder: "+90 532 123 45 67", value: person?.phone ?? "" });
   const password = passwordInput({ id: `${formId}-password`, autocomplete: "new-password", placeholder: person ? "Değiştirmek için yeni şifre girin" : "En az 8 karakter, harf ve rakam" });
-  const role = createSelect({ id: `${formId}-role`, options: SYSTEM_ROLE_OPTIONS, value: person?.role ?? "member", ariaLabel: "Sistem rolü" });
+  const role = createSelect({ id: `${formId}-role`, options: SYSTEM_ROLE_OPTIONS, value: person?.role ?? "member", ariaLabel: "Sistem Rolü" });
   if (person && person.id === currentUserId) role.setDisabled(true); // kendi yönetici yetkisini kaldıramaz
   const addToProject = project && !person ? h("input", { type: "checkbox", checked: true }) : null;
 
@@ -194,15 +194,15 @@ export function openPersonModal({ person = null, project = null, currentUserId =
   const form = h("form", { id: formId, class: "form-stack", novalidate: true },
     field({ label: "Ad Soyad", control: name, name: "name", required: true }),
     field({ label: "E-posta", control: email, name: "email", required: true, hint: "Büyük/küçük harfe duyarlıdır: Ali@x.com ve ali@x.com farklı kayıtlardır." }),
-    field({ label: "Telefon numarası", control: phone, name: "phone" }),
-    field({ label: person ? "Yeni şifre" : "Şifre", control: password.el, forId: password.input.id, name: "password", required: !person, hint: passwordHint }),
-    field({ label: "Sistem rolü", control: role.el, forId: role.trigger.id, name: "role", hint: "Yöneticiler kullanıcı ekleyip düzenleyebilir." }),
+    field({ label: "Telefon Numarası", control: phone, name: "phone" }),
+    field({ label: person ? "Yeni Şifre" : "Şifre", control: password.el, forId: password.input.id, name: "password", required: !person, hint: passwordHint }),
+    field({ label: "Sistem Rolü", control: role.el, forId: role.trigger.id, name: "role", hint: "Yöneticiler kullanıcı ekleyip düzenleyebilir." }),
     addToProject ? h("label", { class: "checkbox" }, addToProject, h("span", {}, `"${project.name}" projesine üye olarak ekle`)) : null,
   );
   const errors = createFormErrors(form);
-  const submit = h("button", { type: "submit", form: formId, class: "btn btn-primary" }, person ? "Değişiklikleri kaydet" : "Kullanıcıyı ekle");
+  const submit = h("button", { type: "submit", form: formId, class: "btn btn-primary" }, person ? "Değişiklikleri Kaydet" : "Kullanıcıyı Ekle");
   const modal = openModal({
-    title: person ? "Kullanıcıyı düzenle" : "Yeni kullanıcı",
+    title: person ? "Kullanıcıyı Düzenle" : "Yeni Kullanıcı",
     description: person ? person.email : "Sisteme giriş yapabilecek yeni bir kullanıcı hesabı oluşturun.",
     size: "sm",
     body: form,
@@ -259,7 +259,7 @@ export function leadOptions(members) {
 
 function createTagPicker(value) {
   let current = value;
-  const wrap = h("div", { class: "tag-picker", role: "radiogroup", "aria-label": "Görev etiketi" });
+  const wrap = h("div", { class: "tag-picker", role: "radiogroup", "aria-label": "Görev Etiketi" });
   const buttons = TAGS.map((tag) => h("button", {
     type: "button", role: "radio", class: `tag-option tag-${tag.toLowerCase()}`, "data-tag": tag,
     "aria-checked": String(tag === current), tabindex: tag === current ? "0" : "-1",
@@ -289,7 +289,7 @@ function createTagPicker(value) {
 /** Puan seçimi: yalnızca 1, 2, 3, 5, 8, 13 seçilebilen kartlar. */
 function createEffortPicker(value) {
   let current = value;
-  const wrap = h("div", { class: "effort-picker", role: "radiogroup", "aria-label": "İş yükü puanı" });
+  const wrap = h("div", { class: "effort-picker", role: "radiogroup", "aria-label": "İş Yükü Puanı" });
   const buttons = EFFORT_POINTS.map((p) => h("button", {
     type: "button", role: "radio", class: "effort-option", "data-points": p,
     "aria-checked": String(p === current), tabindex: p === current ? "0" : "-1",
@@ -325,16 +325,16 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
   const description = h("textarea", { id: `${id}-description`, class: "input", rows: "3", placeholder: "Görevin kapsamı, kabul kriterleri…", value: task?.description ?? "" });
   const note = h("textarea", { id: `${id}-note`, class: "input", rows: "3", placeholder: "Göreve özel ek notlar…", value: task?.note ?? "" });
   const due = h("input", { id: `${id}-due`, class: "input", type: "date", value: task?.due_date ?? "" });
-  const lead = createSelect({ id: `${id}-lead`, options: leadOptions(members), value: task ? (task.lead_person_id ?? "") : (defaultLeadId ?? ""), ariaLabel: "Proje yürütücüsü" });
-  const assignee = createSelect({ id: `${id}-assignee`, options: memberOptions(members), value: task?.assigned_person_id ?? "", ariaLabel: "Atanacak kişi" });
+  const lead = createSelect({ id: `${id}-lead`, options: leadOptions(members), value: task ? (task.lead_person_id ?? "") : (defaultLeadId ?? ""), ariaLabel: "Proje Yürütücüsü" });
+  const assignee = createSelect({ id: `${id}-assignee`, options: memberOptions(members), value: task?.assigned_person_id ?? "", ariaLabel: "Atanacak Kişi" });
   const effort = createEffortPicker(task?.effort_points ?? 3);
-  const priority = createSelect({ id: `${id}-priority`, options: PRIORITIES.map((p) => ({ value: p, label: p, dot: `dot-prio-${PRIORITY_KEY[p]}` })), value: task?.priority ?? "Orta", ariaLabel: "Önem derecesi" });
+  const priority = createSelect({ id: `${id}-priority`, options: PRIORITIES.map((p) => ({ value: p, label: p, dot: `dot-prio-${PRIORITY_KEY[p]}` })), value: task?.priority ?? "Orta", ariaLabel: "Önem Derecesi" });
   const status = withStatus
     ? createSelect({ id: `${id}-status`, options: STATUSES.map((s) => ({ value: s, label: s, dot: `dot-status-${STATUS_META[s].key}` })), value: task.status, ariaLabel: "Durum" })
     : null;
   const tag = createTagPicker(task?.tag ?? "FEATURE");
   const customTag = h("input", { id: `${id}-custom-tag`, class: "input input-sm custom-tag-input", type: "text", autocomplete: "off",
-    maxlength: "40", placeholder: "Etiket adı yazın (en fazla 30 karakter)", value: task?.custom_tag ?? "", "aria-label": "Diğer etiket adı" });
+    maxlength: "40", placeholder: "Etiket adı yazın (en fazla 30 karakter)", value: task?.custom_tag ?? "", "aria-label": "Diğer Etiket Adı" });
   const customTagWrap = h("div", { class: "custom-tag field", "data-field": "custom_tag" }, customTag, h("div", { class: "field-error", role: "alert" }));
   const syncCustomTag = () => { customTagWrap.hidden = tag.value !== "OTHER"; };
   tag.el.addEventListener("change", () => { syncCustomTag(); if (tag.value === "OTHER") customTag.focus(); });
@@ -343,18 +343,18 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
   const counter = h("span", { class: "char-counter" });
 
   const grid = h("div", { class: "form-grid" },
-    field({ label: "Görev başlığı", control: title, name: "title", required: true, span: 4, aside: counter }),
-    field({ label: "Görev açıklaması", control: description, name: "description", span: 2 }),
-    field({ label: "Görev notu", control: note, name: "note", span: 2 }),
-    field({ label: "Proje yürütücüsü", control: lead.el, forId: lead.trigger.id, name: "lead_person_id", hint: "Projede Yürütücü rolündeki kişiler" }),
-    field({ label: "Atanacak kişi", control: assignee.el, forId: assignee.trigger.id, name: "assigned_person_id", hint: "En fazla bir proje üyesi" }),
-    field({ label: "Son teslim tarihi", control: due, name: "due_date", hint: "1 gün önce e-posta hatırlatması" }),
-    field({ label: "Önem derecesi", control: priority.el, forId: priority.trigger.id, name: "priority" }),
-    field({ label: "İş yükü puanı", control: effort.el, name: "effort_points", required: true, span: 2 }),
+    field({ label: "Görev Başlığı", control: title, name: "title", required: true, span: 4, aside: counter }),
+    field({ label: "Görev Açıklaması", control: description, name: "description", span: 2 }),
+    field({ label: "Görev Notu", control: note, name: "note", span: 2 }),
+    field({ label: "Proje Yürütücüsü", control: lead.el, forId: lead.trigger.id, name: "lead_person_id", hint: "Projede Yürütücü rolündeki kişiler" }),
+    field({ label: "Atanacak Kişi", control: assignee.el, forId: assignee.trigger.id, name: "assigned_person_id", hint: "En fazla bir proje üyesi" }),
+    field({ label: "Son Teslim Tarihi", control: due, name: "due_date", hint: "1 gün önce e-posta hatırlatması" }),
+    field({ label: "Önem Derecesi", control: priority.el, forId: priority.trigger.id, name: "priority" }),
+    field({ label: "İş Yükü Puanı", control: effort.el, name: "effort_points", required: true, span: 2 }),
     status ? field({ label: "Durum", control: status.el, forId: status.trigger.id, name: "status", span: 2 }) : null,
-    field({ label: "Görev etiketi", control: h("div", { class: "tag-field" }, tag.el, customTagWrap), name: "tag", span: status ? 4 : 2 }),
+    field({ label: "Görev Etiketi", control: h("div", { class: "tag-field" }, tag.el, customTagWrap), name: "tag", span: status ? 4 : 2 }),
 
-    subtaskBuilder ? field({ label: "Alt görevler", control: subtaskBuilder.el, name: "subtasks", span: 4 }) : null,
+    subtaskBuilder ? field({ label: "Alt Görevler", control: subtaskBuilder.el, name: "subtasks", span: 4 }) : null,
   );
   const form = h("form", { id, class: "task-form", novalidate: true }, grid);
   const errors = createFormErrors(form);
@@ -446,8 +446,8 @@ function createSubtaskBuilder(getParentPoints) {
   let members = [];
   let rows = [];
   const list = h("div", { class: "subtask-builder-list" });
-  const input = h("input", { class: "input input-sm", type: "text", placeholder: "Alt görev başlığı yazıp Enter'a basın", "aria-label": "Alt görev başlığı", maxlength: "170" });
-  const add = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, icon("plus", 15), "Alt görev ekle");
+  const input = h("input", { class: "input input-sm", type: "text", placeholder: "Alt görev başlığı yazıp Enter'a basın", "aria-label": "Alt Görev Başlığı", maxlength: "170" });
+  const add = h("button", { type: "button", class: "btn btn-secondary btn-sm" }, icon("plus", 15), "Alt Görev Ekle");
   const addRow = () => {
     const title = input.value.trim();
     if (!title) { input.focus(); return; }
@@ -483,7 +483,7 @@ export function createSubtaskPanel(task, { members = [], onChange } = {}) {
   const list = h("ul", { class: "subtask-list" });
   const progressBar = h("span", { style: "width:0%" });
   const progressText = h("span", { class: "subtask-count" });
-  const input = h("input", { class: "input input-sm", type: "text", placeholder: "Alt görev ekle…", maxlength: String(LIMITS.subtaskTitle + 20), "aria-label": "Yeni alt görev", id: `subtask-input-${task.id}` });
+  const input = h("input", { class: "input input-sm", type: "text", placeholder: "Alt görev ekle…", maxlength: String(LIMITS.subtaskTitle + 20), "aria-label": "Yeni Alt Görev", id: `subtask-input-${task.id}` });
   const addBtn = h("button", { type: "submit", class: "btn btn-secondary btn-sm" }, icon("plus", 15), "Ekle");
   const addForm = h("form", { class: "subtask-add", novalidate: true }, input, addBtn);
 
@@ -538,7 +538,7 @@ export function createSubtaskPanel(task, { members = [], onChange } = {}) {
   load();
   return h("section", { class: "subtasks" },
     h("div", { class: "subtasks-head" },
-      h("h3", {}, icon("check-square", 16), "Alt görevler"),
+      h("h3", {}, icon("check-square", 16), "Alt Görevler"),
       progressText),
     h("div", { class: "bar subtask-bar" }, progressBar),
     list,
@@ -548,10 +548,10 @@ export function createSubtaskPanel(task, { members = [], onChange } = {}) {
 /** Görev düzenleme modalı: tüm alanlar + durum + alt görevler, kaydet ve sil. */
 export function openTaskModal({ task, members, today, onSaved, onDelete, onSubtasksChange }) {
   const tf = createTaskForm({ task, members, today, withStatus: true });
-  const save = h("button", { type: "submit", form: tf.form.id, class: "btn btn-primary" }, "Değişiklikleri kaydet");
-  const remove = h("button", { type: "button", class: "btn btn-ghost btn-danger-text", onclick: () => onDelete(task, modal) }, icon("trash", 15), "Görevi sil");
+  const save = h("button", { type: "submit", form: tf.form.id, class: "btn btn-primary" }, "Değişiklikleri Kaydet");
+  const remove = h("button", { type: "button", class: "btn btn-ghost btn-danger-text", onclick: () => onDelete(task, modal) }, icon("trash", 15), "Görevi Sil");
   const modal = openModal({
-    title: `#${task.task_number} · Görevi düzenle`,
+    title: `#${task.task_number} · Görevi Düzenle`,
     description: task.title,
     size: "lg",
     body: h("div", { class: "task-modal-body" }, tf.form, createSubtaskPanel(task, { members, onChange: onSubtasksChange })),

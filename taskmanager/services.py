@@ -1022,7 +1022,7 @@ def get_note_page(page_id, user):
 
 
 def create_note_page(payload, user):
-    title = clean_text(payload.get("title") or "Yeni not", "Sayfa başlığı", NOTE_PAGE_TITLE_MAX, field="title")
+    title = clean_text(payload.get("title") or "Yeni Not", "Sayfa başlığı", NOTE_PAGE_TITLE_MAX, field="title")
     if repo.count_note_pages(user["id"]) >= 100:
         raise ServiceError("En fazla 100 not sayfası oluşturabilirsiniz.")
     return repo.get_note_page(repo.insert_note_page(user["id"], title))

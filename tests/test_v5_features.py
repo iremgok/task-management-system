@@ -104,10 +104,10 @@ def test_note_pages(app, client, setup):
     assert client.get(f"/api/note-pages/{default['id']}").get_json()["content"] == "• madde 1\n• madde 2"
     assert client.delete(f"/api/note-pages/{default['id']}").status_code == 400
     page = client.post("/api/note-pages", json={}).get_json()
-    assert page["title"] == "Yeni not"
+    assert page["title"] == "Yeni Not"
     assert client.put(f"/api/note-pages/{page['id']}", json={"title": " "}).status_code == 400
     assert client.put(f"/api/note-pages/{page['id']}", json={"content": "x" * 20001}).status_code == 400
-    assert [p["title"] for p in client.get("/api/note-pages").get_json()] == ["Yeni not"]  # varsayılan listede yok
+    assert [p["title"] for p in client.get("/api/note-pages").get_json()] == ["Yeni Not"]  # varsayılan listede yok
     mehmet = login(app, "mehmet@example.com")
     assert mehmet.get(f"/api/note-pages/{page['id']}").status_code == 404
     assert client.delete(f"/api/note-pages/{page['id']}").status_code == 200

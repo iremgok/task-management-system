@@ -114,10 +114,10 @@ async function init() {
           loginErrors.clear();
           $("loginSubmit").focus();
         },
-      }, "Bilgileri doldur");
+      }, "Bilgileri Doldur");
       $("demoHint").replaceChildren(
         h("div", {},
-          h("strong", {}, "Demo hesabı"),
+          h("strong", {}, "Demo Hesabı"),
           h("div", { class: "demo-cred" }, config.demo.email),
           h("div", { class: "demo-cred" }, config.demo.password),
         ),

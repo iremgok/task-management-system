@@ -1536,3 +1536,9 @@ textarea.input.composer-input { flex: 1; height: 42px; min-height: 42px; max-hei
   .cal-month { min-width: 0; font-size: 17px; }
   .cal-zoom { margin-left: 0; }
 }
+/* v5.1: popup içinde uzun teslim metni taşmasın; mesaj alanı boyutlandırılabilir */
+.tp-row { align-items: flex-start; }
+.tp-value { flex: 1; min-width: 0; display: flex; justify-content: flex-end; }
+.tp-value .chip { white-space: normal; height: auto; min-height: 24px; padding: 3px 8px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+.tp-value .chip .icon { flex: none; align-self: flex-start; margin-top: 2px; }
+textarea.input.composer-input { resize: vertical; height: 42px; min-height: 42px; max-height: 50vh; }

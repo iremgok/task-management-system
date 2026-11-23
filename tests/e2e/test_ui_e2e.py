@@ -737,7 +737,7 @@ def test_subtasks_in_task_modal(page):
     assert t["subtask_done"] >= 1 and t["subtask_total"] >= 2
     page.locator(f".task-card[data-id='{task_id}']").hover()
     page.wait_for_selector(".popover.task-preview.is-visible")
-    assert "Alt görevler" in page.locator(".popover.task-preview").inner_text()
+    assert "Alt Görevler" in page.locator(".popover.task-preview").inner_text()
 
 
 def test_notes_kanban_table_color_and_drag(page):
@@ -799,10 +799,15 @@ def test_messages_project_group_and_direct(page):
     page.fill("#messageInput", "E2E grup mesajı")
     page.keyboard.press("Enter")
     page.wait_for_selector(".msg.is-mine:has-text('E2E grup mesajı')")
-    # Birebir
-    page.click("#newMessageBtn")
-    choose(page, page.locator("#dmPerson"), "Elif Şahin")
-    page.click("#dmStart")
+    # Mesaj alanı boyutlandırılabilir; "Yeni mesaj" butonu ve alt başlık yok
+    assert page.locator("#newMessageBtn").count() == 0
+    assert "Proje grupları ve birebir mesajlar" not in page.locator("#viewMessages").inner_text()
+    assert page.locator("#messageInput").evaluate("el => getComputedStyle(el).resize") == "vertical"
+    # Birebir: proje üyesinin bilgi kartındaki "Mesaj" butonu
+    page.click("#navProjects")
+    open_project(page, "Kurumsal Web Sitesi Yenileme")
+    page.locator(".member-trigger[aria-label^='Elif Şahin']").click()
+    page.locator(".popover .btn", has_text="Mesaj").click()
     page.wait_for_selector(".thread-title >> text=Elif Şahin")
     page.fill("#messageInput", "Merhaba Elif")
     page.click("#sendMessageBtn")

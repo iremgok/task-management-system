@@ -24,9 +24,9 @@ const FIXED = [
 ];
 
 export const KIND_META = {
-  national: { icon: "flag", label: "Resmi tatil" },
-  religious: { icon: "moon", label: "Dini bayram" },
-  special: { icon: "heart", label: "Özel gün" },
+  national: { icon: "flag", label: "Resmi Tatil" },
+  religious: { icon: "moon", label: "Dini Bayram" },
+  special: { icon: "heart", label: "Özel Gün" },
 };
 
 const pad = (n) => String(n).padStart(2, "0");

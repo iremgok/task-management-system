@@ -34,11 +34,11 @@ export function taskPreview(task, today, columnName) {
     h("div", { class: "tp-grid" },
       row("Atanan", assignee ? h("span", { class: "tp-person" }, avatar(assignee, "xs"), assignee.name) : h("span", { class: "muted-text" }, "Atanmamış")),
       row("Yürütücü", task.lead_person_id ? h("span", { class: "tp-person" }, icon("star", 12), task.lead_person_name) : h("span", { class: "muted-text" }, "Belirtilmemiş")),
-      row("Son teslim", due ? h("span", { class: `chip chip-due-${due.tone}`, title: due.title }, icon(due.tone === "overdue" ? "alert" : "calendar", 12), due.tone === "normal" || due.tone === "muted" ? formatDate(task.due_date, { long: true }) : due.title) : h("span", { class: "muted-text" }, "Yok")),
+      row("Son Teslim", due ? h("span", { class: `chip chip-due-${due.tone}`, title: due.title }, icon(due.tone === "overdue" ? "alert" : "calendar", 12), due.tone === "normal" || due.tone === "muted" ? formatDate(task.due_date, { long: true }) : due.title) : h("span", { class: "muted-text" }, "Yok")),
       row("Puan", h("span", { class: "chip" }, icon("zap", 12), `${task.effort_points} puan`)),
       row("Önem", h("span", { class: `chip chip-prio-${PRIORITY_KEY[task.priority]}` }, icon("flag", 12), task.priority)),
       task.subtask_total
-        ? row("Alt görevler", h("span", { class: "tp-sub" }, h("span", { class: "bar" }, h("span", { style: `width:${pct}%` })), `${task.subtask_done}/${task.subtask_total}`))
+        ? row("Alt Görevler", h("span", { class: "tp-sub" }, h("span", { class: "bar" }, h("span", { style: `width:${pct}%` })), `${task.subtask_done}/${task.subtask_total}`))
         : null,
     ),
     task.note ? h("div", { class: "tp-note" }, icon("note", 13), h("span", {}, task.note)) : null,
@@ -60,7 +60,7 @@ function taskCard(task, today, flashId) {
   },
     h("div", { class: "card-main" },
       h("div", { class: "card-top" },
-        h("span", { class: "card-id", title: "Görev numarası" }, `#${task.task_number}`),
+        h("span", { class: "card-id", title: "Görev Numarası" }, `#${task.task_number}`),
         h("span", { class: `tag tag-${task.tag.toLowerCase()}` }, tagLabel(task.tag, task.custom_tag)),
       ),
       h("p", { class: "card-title" }, task.title),
@@ -88,11 +88,11 @@ function column(col, tasks, today, { filtered, flashId, canManage }) {
       h("button", {
         type: "button", class: "column-eye", "data-action": "collapse", "data-column-id": col.id,
         "aria-pressed": String(collapsed), "aria-label": collapsed ? `${col.name} sütununu göster` : `${col.name} sütununu gizle`,
-        "data-tooltip": collapsed ? "Sütunu göster" : "Sütunu gizle",
+        "data-tooltip": collapsed ? "Sütunu Göster" : "Sütunu Gizle",
       }, icon(collapsed ? "eye-off" : "eye", 16)),
       h("h3", { class: "column-title", title: col.is_default ? col.name : `${col.name} · durum: ${col.status}` }, col.name),
       h("span", { class: "count-badge" }, String(tasks.length)),
-      collapsed ? null : h("span", { class: "column-points", title: "Sütundaki toplam puan" }, `${points} puan`),
+      collapsed ? null : h("span", { class: "column-points", title: "Sütundaki Toplam Puan" }, `${points} puan`),
       canManage && !collapsed ? h("button", {
         type: "button", class: "btn btn-ghost btn-xs column-menu", "data-action": "column-menu", "data-column-id": col.id,
         "aria-label": `${col.name} sütun ayarları`, "aria-haspopup": "menu", "aria-expanded": "false",
@@ -114,7 +114,7 @@ function column(col, tasks, today, { filtered, flashId, canManage }) {
  * @param handlers.onDrop(taskId, columnId)     sürükle-bırak
  * @param handlers.onToggleColumn(column)       göz ikonu
  * @param handlers.onColumnMenu(column, anchor) sütun ⋯ butonu
- * @param handlers.onAddColumn()                "Sütun ekle"
+ * @param handlers.onAddColumn()                "Sütun Ekle"
  */
 export function createBoard(root, { onOpen, onMenu, onDrop, onToggleColumn, onColumnMenu, onAddColumn }) {
   let tasksById = new Map();
@@ -130,7 +130,7 @@ export function createBoard(root, { onOpen, onMenu, onDrop, onToggleColumn, onCo
     root.replaceChildren(
       ...columns.map((c) => column(c, byColumn(c), today, { filtered, flashId, canManage })),
       canManage ? h("button", { type: "button", class: "column-add", id: "addColumnBtn", onclick: onAddColumn },
-        icon("plus", 18), h("span", {}, "Sütun ekle")) : null,
+        icon("plus", 18), h("span", {}, "Sütun Ekle")) : null,
     );
     root.querySelectorAll(".task-card").forEach((card) => {
       const task = tasksById.get(Number(card.dataset.id));

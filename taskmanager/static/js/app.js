@@ -148,7 +148,7 @@ async function loadNotePages() {
 }
 
 async function newNotePage() {
-  const r = await runAction(() => Api.notePages.create({ title: "Yeni not" }), { success: "Yeni not sayfası oluşturuldu." });
+  const r = await runAction(() => Api.notePages.create({ title: "Yeni Not" }), { success: "Yeni not sayfası oluşturuldu." });
   if (!r.ok) return;
   setNavOpen("notes", true);
   await loadNotePages();
@@ -247,10 +247,10 @@ function renderSidebar() {
   const notesOpen = navOpen("notes");
   const notesRow = h("li", { class: "nav-group" },
     h("div", { class: "nav-row" },
-      navToggle("notes", "Not sayfaları"),
+      navToggle("notes", "Not Sayfaları"),
       navItem({ label: "Notlar", iconName: "sticky-note", href: "#/notes", active: state.view === "notes" && !route.page, id: "navNotes" }),
-      h("button", { type: "button", class: "btn btn-ghost btn-xs nav-add", id: "newNotePageBtn", "aria-label": "Yeni not sayfası",
-        "data-tooltip": "Yeni not sayfası", "data-tooltip-placement": "right", onclick: newNotePage }, icon("plus", 15))),
+      h("button", { type: "button", class: "btn btn-ghost btn-xs nav-add", id: "newNotePageBtn", "aria-label": "Yeni Not Sayfası",
+        "data-tooltip": "Yeni Not Sayfası", "data-tooltip-placement": "right", onclick: newNotePage }, icon("plus", 15))),
     notesOpen && state.notePages.length ? h("ul", { class: "nav-sublist", id: "notePagesNav" }, state.notePages.map((p) => h("li", {},
       h("a", { class: `nav-subitem${route.page === p.id ? " is-active" : ""}`, href: `#/notes/${p.id}`, "data-id": p.id,
         "data-tooltip": p.title, "data-tooltip-placement": "right", "data-tooltip-collapsed-only": true },
@@ -299,7 +299,7 @@ function setCollapsed(collapsed) {
   $("app").classList.toggle("sidebar-collapsed", collapsed);
   storage.set("sidebarCollapsed", collapsed ? "1" : "0");
   const btn = $("collapseBtn");
-  const label = collapsed ? "Menüyü genişlet" : "Menüyü daralt";
+  const label = collapsed ? "Menüyü Genişlet" : "Menüyü Daralt";
   btn.setAttribute("aria-expanded", String(!collapsed));
   btn.setAttribute("aria-label", label);
   btn.dataset.tooltip = label;
@@ -395,32 +395,29 @@ function projectPopover(p) {
       p.leader_id ? h("span", { class: "tp-person" }, avatar({ id: p.leader_id, name: p.leader_name, avatar_version: p.leader_avatar_version }, "xs"), p.leader_name) : h("span", { class: "muted-text" }, "Belirtilmemiş"),
     ),
     h("div", { class: "pop-grid pop-grid-3" },
-      stat("Toplam görev", p.task_count),
+      stat("Toplam Görev", p.task_count),
       stat("Yapılacak", p.todo_count),
-      stat("Devam eden", p.in_progress_count),
+      stat("Devam Eden", p.in_progress_count),
       stat("Tamamlanan", p.done_count),
       stat("Üye", p.member_count),
-      stat("Açık puan", p.open_points),
+      stat("Açık Puan", p.open_points),
     ),
   ];
 }
 
 function renderProjectCards() {
   const grid = $("projectCards");
-  $("projectsSub").textContent = state.projects.length
-    ? `Üyesi olduğunuz ${state.projects.length} proje, tamamlanma oranına göre sıralı`
-    : "Henüz hiçbir projenin üyesi değilsiniz.";
   if (!state.projects.length) {
     grid.replaceChildren(h("div", { class: "empty-state span-all" },
       h("span", { class: "empty-icon" }, icon("folder", 24)),
       h("h2", {}, "Henüz projeniz yok"),
       h("p", {}, "Yeni bir proje oluşturun veya bir Proje Liderinden sizi projesine eklemesini isteyin."),
-      h("button", { type: "button", class: "btn btn-primary", onclick: newProject }, icon("plus", 16), "Proje oluştur"),
+      h("button", { type: "button", class: "btn btn-primary", onclick: newProject }, icon("plus", 16), "Proje Oluştur"),
     ));
   } else {
     grid.replaceChildren(...state.projects.map((p) => {
       const info = h("button", {
-        type: "button", class: "btn btn-ghost btn-xs pc-info", "aria-label": `${p.name} proje detayı`, "data-tooltip": "Proje detayı",
+        type: "button", class: "btn btn-ghost btn-xs pc-info", "aria-label": `${p.name} proje detayı`, "data-tooltip": "Proje Detayı",
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); togglePopover(card, () => projectPopover(p), "project-preview"); },
       }, icon("info", 16));
       const card = h("a", { class: "project-card", href: `#/project/${p.id}`, "data-id": p.id, "aria-label": `${p.name} projesini aç, %${p.completion} tamamlandı` },
@@ -453,7 +450,7 @@ async function renderArchived() {
   const open = wrap.dataset.open === "1";
   const toggle = h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-expanded": String(open),
     onclick: () => { wrap.dataset.open = open ? "0" : "1"; renderArchived(); } },
-  icon(open ? "chevron-down" : "chevron-right", 15), `Pasif projeler (${state.archived.length})`);
+  icon(open ? "chevron-down" : "chevron-right", 15), `Pasif Projeler (${state.archived.length})`);
   wrap.replaceChildren(toggle, open ? h("div", { class: "archived-list" }, state.archived.map((p) => h("div", { class: "archived-row" },
     icon("archive", 16),
     h("span", { class: "archived-name" }, p.name),
@@ -461,7 +458,7 @@ async function renderArchived() {
     p.can_manage ? h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: async (e) => {
       const r = await runAction(() => Api.projects.restore(p.id), { button: e.currentTarget, success: `"${p.name}" yeniden aktif.` });
       if (r.ok) await refresh({ board: false });
-    } }, icon("restore", 15), "Geri al") : null,
+    } }, icon("restore", 15), "Geri Al") : null,
   ))) : null);
 }
 
@@ -552,9 +549,9 @@ function memberPopover(m) {
       const role = toLead ? LEAD : MEMBER;
       const r = await runAction(() => Api.members.setRole(project.id, m.id, role), { success: `${m.name} artık ${role}.` });
       if (r.ok) await refresh();
-    } }, icon("star", 15), toLead ? "Yürütücü yap" : "Üye yap"));
+    } }, icon("star", 15), toLead ? "Yürütücü Yap" : "Üye Yap"));
     actions.push(h("button", { type: "button", class: "btn btn-ghost btn-sm btn-danger-text", "data-member-action": "remove", onclick: () => { hidePopover(); removeMember(m); } },
-      icon("user-x", 15), "Projeden çıkar"));
+      icon("user-x", 15), "Projeden Çıkar"));
   }
   return [
     h("div", { class: "pop-head" },
@@ -567,15 +564,15 @@ function memberPopover(m) {
       ),
     ),
     h("div", { class: "pop-grid" },
-      stat("Toplam görev", m.total_tasks),
-      stat("Kazanılan puan", m.earned_points),
+      stat("Toplam Görev", m.total_tasks),
+      stat("Kazanılan Puan", m.earned_points),
       stat("Tamamlanan", m.done_count),
-      stat("Devam eden", m.in_progress_count),
+      stat("Devam Eden", m.in_progress_count),
       stat("Geciken", m.overdue_count, m.overdue_count > 0),
       stat("Yapılacak", m.todo_count),
     ),
     h("div", { class: "pop-foot" },
-      h("span", {}, "Açık iş yükü"),
+      h("span", {}, "Açık İş Yükü"),
       h("strong", {}, `${m.open_points} puan`),
     ),
     actions.length ? h("div", { class: "pop-actions" }, actions) : null,
@@ -638,13 +635,13 @@ async function addMember() {
 async function removeMember(m) {
   const project = state.board.project;
   const { confirmed } = await confirmDialog({
-    title: "Üyeyi projeden çıkar",
+    title: "Üyeyi Projeden Çıkar",
     message: `${m.name}, "${project.name}" projesinden çıkarılacak.`,
     details: [
       m.total_tasks ? `Bu projede atandığı ${m.total_tasks} görev atanmamış olarak kalacak.` : "Bu projede kendisine atanmış görev yok.",
       "Kişiye e-posta ile bilgi verilir. Kişi ve proje kayıtları silinmez.",
     ],
-    confirmLabel: "Projeden çıkar",
+    confirmLabel: "Projeden Çıkar",
     danger: true,
     onConfirm: () => Api.members.remove(project.id, m.id),
     success: `${m.name} projeden çıkarıldı.`,
@@ -661,8 +658,8 @@ function setPanel(name) {
     $(btn).setAttribute("aria-expanded", String(open));
   }
   const taskOpen = name === "task";
-  $("toggleTaskForm").dataset.tooltip = taskOpen ? "Formu kapat" : "Yeni görev ekle";
-  $("toggleTaskForm").querySelector(".btn-label").textContent = taskOpen ? "Kapat" : "Yeni görev";
+  $("toggleTaskForm").dataset.tooltip = taskOpen ? "Formu Kapat" : "Yeni Görev Ekle";
+  $("toggleTaskForm").querySelector(".btn-label").textContent = taskOpen ? "Kapat" : "Yeni Görev";
   if (taskOpen) setTimeout(() => taskForm.focus(), 180);
   else taskForm?.errors.clear();
   if (name === "member") setTimeout(() => memberSelect.focus(), 180);
@@ -674,7 +671,7 @@ let tagFilter;
 
 function renderFilters() {
   const options = [
-    { value: "all", label: "Tüm kişiler", icon: "users" },
+    { value: "all", label: "Tüm Kişiler", icon: "users" },
     { value: "none", label: "Atanmamış", icon: "user-x" },
     ...state.board.members.map((m) => ({ value: m.id, label: m.name, avatar: m })),
   ];
@@ -760,18 +757,18 @@ function openColumnMenu(col, anchor) {
 function openColumnModal(col) {
   const id = "column-form";
   const name = h("input", { id: `${id}-name`, class: "input", type: "text", autocomplete: "off", value: col?.name ?? "", placeholder: "Örn. İnceleme, Test" });
-  const status = col ? null : createSelect({ id: `${id}-status`, ariaLabel: "Temel durum", value: "Devam Ediyor",
+  const status = col ? null : createSelect({ id: `${id}-status`, ariaLabel: "Temel Durum", value: "Devam Ediyor",
     options: STATUSES.map((s) => ({ value: s, label: s, dot: `dot-status-${STATUS_META[s].key}` })) });
-  const color = createSwatchPicker({ colors: COLUMN_COLORS, value: col?.color ?? "#EDE9FE", allowCustom: true, ariaLabel: "Sütun rengi" });
+  const color = createSwatchPicker({ colors: COLUMN_COLORS, value: col?.color ?? "#EDE9FE", allowCustom: true, ariaLabel: "Sütun Rengi" });
   const form = h("form", { id, class: "form-stack", novalidate: true },
-    field({ label: "Sütun adı", control: name, name: "name", required: true, hint: `En fazla ${LIMITS.columnName} karakter` }),
-    status ? field({ label: "Görev durumu", control: status.el, forId: status.trigger.id, name: "status",
+    field({ label: "Sütun Adı", control: name, name: "name", required: true, hint: `En fazla ${LIMITS.columnName} karakter` }),
+    status ? field({ label: "Görev Durumu", control: status.el, forId: status.trigger.id, name: "status",
       hint: "Bu sütundaki görevler istatistiklerde bu durumda sayılır." }) : null,
     field({ label: "Renk", control: color.el, name: "color" }),
   );
   const errors = createFormErrors(form);
-  const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, col ? "Kaydet" : "Sütun ekle");
-  const modal = openModal({ title: col ? "Sütunu düzenle" : "Yeni sütun", size: "sm", body: form,
+  const submit = h("button", { type: "submit", form: id, class: "btn btn-primary" }, col ? "Kaydet" : "Sütun Ekle");
+  const modal = openModal({ title: col ? "Sütunu Düzenle" : "Yeni Sütun", size: "sm", body: form,
     footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), submit] });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -797,14 +794,14 @@ async function deleteColumn(col) {
     if (confirmed) await refresh({ projects: false });
     return;
   }
-  const target = createSelect({ id: "deleteColumnTarget", ariaLabel: "Görevlerin taşınacağı sütun", value: preferred.id,
+  const target = createSelect({ id: "deleteColumnTarget", ariaLabel: "Görevlerin Taşınacağı Sütun", value: preferred.id,
     options: others.map((c) => ({ value: c.id, label: `${c.name} (${c.status})`, dot: `dot-status-${STATUS_META[c.status].key}` })) });
   const ok = h("button", { type: "button", class: "btn btn-danger", id: "confirmDeleteColumn" }, "Sütunu Sil");
   const modal = openModal({
     title: "Sütunu Sil", size: "sm",
     body: h("div", { class: "form-stack" },
       h("p", { class: "confirm-text" }, `"${col.name}" sütunu silinecek. İçindeki ${count} görev seçtiğiniz sütuna taşınır ve o sütunun durumunu alır.`),
-      field({ label: "Görevlerin taşınacağı sütun", control: target.el, forId: target.trigger.id, name: "target" })),
+      field({ label: "Görevlerin Taşınacağı Sütun", control: target.el, forId: target.trigger.id, name: "target" })),
     footer: [h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç"), ok],
   });
   ok.addEventListener("click", async () => {
@@ -816,14 +813,14 @@ async function deleteColumn(col) {
 function openTaskMenu(task, anchor) {
   hidePopover();
   openMenu(anchor, [
-    { label: "Görüntüle / düzenle", icon: "pencil", onSelect: () => openTaskEditor(task) },
+    { label: "Görüntüle / Düzenle", icon: "pencil", onSelect: () => openTaskEditor(task) },
     { divider: true },
-    { heading: "Sütuna taşı" },
+    { heading: "Sütuna Taşı" },
     ...state.board.columns.filter((c) => c.id !== task.column_id).map((c) => ({
       label: c.name, dot: `dot-status-${STATUS_META[c.status].key}`, onSelect: () => moveTask(task.id, c.id),
     })),
     { divider: true },
-    { label: "Görevi sil", icon: "trash", danger: true, onSelect: () => deleteTask(task) },
+    { label: "Görevi Sil", icon: "trash", danger: true, onSelect: () => deleteTask(task) },
   ]);
 }
 
@@ -846,14 +843,14 @@ function openTaskEditor(task) {
 
 async function deleteTask(task, parentModal) {
   const { confirmed } = await confirmDialog({
-    title: "Görevi sil",
+    title: "Görevi Sil",
     message: `#${task.task_number} "${task.title}" görevi kalıcı olarak silinecek.`,
     details: [
       "Yalnızca bu görev ve alt görevleri silinir; proje ve kişiler etkilenmez.",
       `#${task.task_number} numarası bu projede başka bir göreve verilmeyecek.`,
       "Bu işlem geri alınamaz.",
     ],
-    confirmLabel: "Görevi sil",
+    confirmLabel: "Görevi Sil",
     danger: true,
     onConfirm: () => Api.tasks.remove(task.id),
     success: `#${task.task_number} silindi.`,
@@ -868,11 +865,11 @@ let taskForm;
 
 function buildTaskCreatePanel() {
   taskForm = createTaskForm({ members: [], today: todayISO() });
-  const submit = h("button", { type: "submit", form: taskForm.form.id, class: "btn btn-primary" }, icon("plus", 16), "Görev oluştur");
+  const submit = h("button", { type: "submit", form: taskForm.form.id, class: "btn btn-primary" }, icon("plus", 16), "Görev Oluştur");
   const cancel = h("button", { type: "button", class: "btn btn-secondary", onclick: () => { taskForm.reset(); setPanel(null); } }, "Vazgeç");
   $("taskCreate").append(
     h("div", { class: "panel-head" },
-      h("div", { class: "panel-title" }, icon("plus", 17), h("h2", {}, "Yeni görev")),
+      h("div", { class: "panel-title" }, icon("plus", 17), h("h2", {}, "Yeni Görev")),
       h("span", { class: "muted-text" }, "Yeni görevler Yapılacak sütununda ve sıradaki numarayla başlar."),
     ),
     h("div", { class: "panel-body" }, taskForm.form, h("div", { class: "form-actions" }, cancel, submit)),
@@ -902,7 +899,7 @@ function renderAccount() {
 
   // --- profil fotoğrafı
   const fileInput = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true, id: "avatarInput" });
-  const uploadBtn = h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => fileInput.click() }, icon("camera", 15), me.avatar_version ? "Fotoğrafı değiştir" : "Fotoğraf yükle");
+  const uploadBtn = h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => fileInput.click() }, icon("camera", 15), me.avatar_version ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle");
   const removeBtn = me.avatar_version
     ? h("button", {
       type: "button", class: "btn btn-ghost btn-sm btn-danger-text",
@@ -927,10 +924,10 @@ function renderAccount() {
   const profileForm = h("form", { class: "form-stack", novalidate: true, id: "accountInfoForm" },
     field({ label: "Ad Soyad", control: name, name: "name", required: true }),
     field({ label: "E-posta", control: email, name: "email", required: true }),
-    field({ label: "Telefon numarası", control: phone, name: "phone" }),
+    field({ label: "Telefon Numarası", control: phone, name: "phone" }),
   );
   const profileErrors = createFormErrors(profileForm);
-  const profileSave = h("button", { type: "submit", class: "btn btn-primary" }, "Bilgileri kaydet");
+  const profileSave = h("button", { type: "submit", class: "btn btn-primary" }, "Bilgileri Kaydet");
   profileForm.append(h("div", { class: "form-actions" }, profileSave));
   profileForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -945,12 +942,12 @@ function renderAccount() {
   const next = passwordInput({ id: "accNew", autocomplete: "new-password", placeholder: "En az 8 karakter, harf ve rakam" });
   const confirm = passwordInput({ id: "accConfirm", autocomplete: "new-password", placeholder: "Yeni şifreyi tekrar girin" });
   const pwForm = h("form", { class: "form-stack", novalidate: true, id: "accountPasswordForm" },
-    field({ label: "Mevcut şifre", control: current.el, forId: "accCurrent", name: "current_password", required: true }),
-    field({ label: "Yeni şifre", control: next.el, forId: "accNew", name: "new_password", required: true, hint: "En az 8 karakter; en az bir harf ve bir rakam." }),
-    field({ label: "Yeni şifre (tekrar)", control: confirm.el, forId: "accConfirm", name: "confirm_password", required: true }),
+    field({ label: "Mevcut Şifre", control: current.el, forId: "accCurrent", name: "current_password", required: true }),
+    field({ label: "Yeni Şifre", control: next.el, forId: "accNew", name: "new_password", required: true, hint: "En az 8 karakter; en az bir harf ve bir rakam." }),
+    field({ label: "Yeni Şifre (Tekrar)", control: confirm.el, forId: "accConfirm", name: "confirm_password", required: true }),
   );
   const pwErrors = createFormErrors(pwForm);
-  const pwSave = h("button", { type: "submit", class: "btn btn-primary" }, icon("lock", 15), "Şifreyi değiştir");
+  const pwSave = h("button", { type: "submit", class: "btn btn-primary" }, icon("lock", 15), "Şifreyi Değiştir");
   pwForm.append(h("div", { class: "form-actions" }, pwSave));
   pwForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1005,19 +1002,19 @@ function renderAccount() {
       ),
     ),
     h("section", { class: "panel account-tabs-panel" },
-      h("div", { class: "seg-tabs", role: "tablist", "aria-label": "Hesap ayarları" }, tabButtons),
+      h("div", { class: "seg-tabs", role: "tablist", "aria-label": "Hesap Ayarları" }, tabButtons),
       panels,
     ),
     preferencesPanel(),
     h("section", { class: "panel" },
-      h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("shield", 17), h("h2", {}, "Oturum ve hesap"))),
+      h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("shield", 17), h("h2", {}, "Oturum ve Hesap"))),
       h("div", { class: "panel-body account-actions" },
         h("div", { class: "account-action" },
-          h("div", {}, h("strong", {}, "Hesaptan çık"), h("p", { class: "muted-text" }, "Bu cihazdaki oturumunuzu kapatır.")),
+          h("div", {}, h("strong", {}, "Hesaptan Çık"), h("p", { class: "muted-text" }, "Bu cihazdaki oturumunuzu kapatır.")),
           h("button", { type: "button", class: "btn btn-secondary", id: "accountLogoutBtn", onclick: confirmLogout }, icon("logout", 15), "Hesaptan Çık"),
         ),
         h("div", { class: "account-action is-danger" },
-          h("div", {}, h("strong", {}, "Hesabı sil"), h("p", { class: "muted-text" }, "Hesabınız kapatılır ve giriş yapamazsınız. Görev ve proje kayıtları korunur.")),
+          h("div", {}, h("strong", {}, "Hesabı Sil"), h("p", { class: "muted-text" }, "Hesabınız kapatılır ve giriş yapamazsınız. Görev ve proje kayıtları korunur.")),
           h("button", { type: "button", class: "btn btn-secondary btn-danger-text", id: "accountDeleteBtn", onclick: confirmDeleteAccount }, icon("trash", 15), "Hesabı Sil"),
         ),
       ),
@@ -1042,7 +1039,7 @@ function preferencesPanel() {
     renderAccount();
   };
   return h("section", { class: "panel" },
-    h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("palette", 17), h("h2", {}, "Görünüm ve dil"))),
+    h("div", { class: "panel-head" }, h("div", { class: "panel-title" }, icon("palette", 17), h("h2", {}, "Görünüm ve Dil"))),
     h("div", { class: "panel-body pref-grid" },
       h("div", { class: "pref-row" }, h("strong", {}, "Tema"),
         seg("theme", [{ value: "light", label: "Açık", icon: "sun" }, { value: "dark", label: "Koyu", icon: "moon" }], me.theme || "light",
@@ -1061,11 +1058,11 @@ async function afterProfileChange() {
 /** İki adımlı onay penceresi: 1. adım bilgilendirme, 2. adım kesin onay. */
 function twoStepDialog({ title, step1, step2, confirmLabel, danger = false, onConfirm, initialStep2Focus }) {
   const body = h("div", { class: "two-step" });
-  const stepper = h("ol", { class: "stepper", "aria-label": "Onay adımları" },
+  const stepper = h("ol", { class: "stepper", "aria-label": "Onay Adımları" },
     h("li", { class: "is-current", id: "stepOne" }, "1. Bilgilendirme"),
     h("li", { id: "stepTwo" }, "2. Son onay"));
   const cancel = h("button", { type: "button", class: "btn btn-secondary", onclick: () => modal.close() }, "Vazgeç");
-  const next = h("button", { type: "button", class: "btn btn-primary", id: "twoStepNext", onclick: () => goStep2() }, "Devam et");
+  const next = h("button", { type: "button", class: "btn btn-primary", id: "twoStepNext", onclick: () => goStep2() }, "Devam Et");
   const ok = h("button", { type: "button", class: `btn ${danger ? "btn-danger" : "btn-primary"}`, id: "twoStepConfirm", hidden: true }, confirmLabel);
   const s2 = step2();
   body.append(stepper, h("div", { class: "step-body" }, step1));
@@ -1089,7 +1086,7 @@ function twoStepDialog({ title, step1, step2, confirmLabel, danger = false, onCo
 
 function confirmLogout() {
   twoStepDialog({
-    title: "Hesaptan çık",
+    title: "Hesaptan Çık",
     step1: h("div", { class: "confirm" },
       h("div", { class: "confirm-icon is-info" }, icon("logout", 19)),
       h("div", {}, h("p", { class: "confirm-text" }, `${state.me.name}, bu cihazdaki oturumunuz kapatılacak.`),
@@ -1118,7 +1115,7 @@ function confirmLogout() {
 
 function confirmDeleteAccount() {
   twoStepDialog({
-    title: "Hesabı sil",
+    title: "Hesabı Sil",
     danger: true,
     step1: h("div", { class: "confirm" },
       h("div", { class: "confirm-icon" }, icon("alert", 19)),
@@ -1140,7 +1137,7 @@ function confirmDeleteAccount() {
       return { el: form, errors, isValid: valid, onValidChange: (fn) => { cb = fn; }, pw, text };
     },
     initialStep2Focus: (s2) => s2.pw.input,
-    confirmLabel: "Hesabımı sil",
+    confirmLabel: "Hesabımı Sil",
     onConfirm: async (s2) => {
       await Api.me.remove({ password: s2.pw.input.value, confirm: s2.text.value.trim() });
       window.location.href = "/login?deleted=1";
@@ -1156,7 +1153,7 @@ const NOTIF_STATUS = {
   failed: { label: "Başarısız", icon: "alert" },
   pending: { label: "Gönderiliyor", icon: "clock" },
 };
-const MAIL_KIND = { member_added: "Projeye eklenme", member_removed: "Projeden çıkarılma", event_invite: "Toplantı daveti" };
+const MAIL_KIND = { member_added: "Projeye Eklenme", member_removed: "Projeden Çıkarılma", event_invite: "Toplantı Daveti" };
 
 function openNotificationsModal() {
   const body = h("div", {}, h("div", { class: "state-block" }, h("span", { class: "spinner" }), "Yükleniyor…"));
@@ -1171,10 +1168,10 @@ function openNotificationsModal() {
       });
       if (r.ok) load();
     },
-  }, icon("refresh", 16), "Şimdi kontrol et");
+  }, icon("refresh", 16), "Şimdi Kontrol Et");
 
   openModal({
-    title: "E-posta bildirimleri",
+    title: "E-posta Bildirimleri",
     description: "Teslim tarihine 1 gün kala hatırlatma; projeye eklenme/çıkarılma ve toplantı davetleri e-posta ile bildirilir.",
     size: "lg",
     body,
@@ -1222,9 +1219,9 @@ function openNotificationsModal() {
         h("span", { class: "notif-time" }, formatDateTime(m.created_at)));
     });
     body.replaceChildren(info,
-      h("h3", { class: "notif-section" }, "Teslim tarihi hatırlatmaları"),
+      h("h3", { class: "notif-section" }, "Teslim Tarihi Hatırlatmaları"),
       items.length ? h("div", { class: "notif-list" }, items) : h("div", { class: "list-empty" }, "Projelerinizde henüz gönderilmiş bir hatırlatma yok."),
-      h("h3", { class: "notif-section" }, "Size gönderilen diğer e-postalar"),
+      h("h3", { class: "notif-section" }, "Size Gönderilen Diğer E-postalar"),
       mails.length ? h("div", { class: "notif-list" }, mails) : h("div", { class: "list-empty" }, "Henüz e-posta yok."));
   }
 
@@ -1310,8 +1307,8 @@ function wire() {
   }));
 
   // Kişi ekleme (üst kontrol alanında)
-  memberSelect = createSelect({ placeholder: "Sistemde kayıtlı bir kişi seçin", ariaLabel: "Projeye eklenecek kişi", id: "memberSelect" });
-  memberRoleSelect = createSelect({ ariaLabel: "Proje rolü", id: "memberRole", value: MEMBER,
+  memberSelect = createSelect({ placeholder: "Sistemde kayıtlı bir kişi seçin", ariaLabel: "Projeye Eklenecek Kişi", id: "memberSelect" });
+  memberRoleSelect = createSelect({ ariaLabel: "Proje Rolü", id: "memberRole", value: MEMBER,
     options: [{ value: MEMBER, label: "Üye", icon: "user" }, { value: LEAD, label: "Yürütücü", icon: "star" }] });
   $("memberAddFields").prepend(memberSelect.el, memberRoleSelect.el);
   $("memberAddBtn").addEventListener("click", addMember);
@@ -1326,7 +1323,7 @@ function wire() {
   assigneeFilter = createSelect({ size: "sm", ariaLabel: "Kişiye göre filtrele", value: "all", onChange: (v) => { state.filters.assignee = v; renderTasks(); } });
   tagFilter = createSelect({
     size: "sm", ariaLabel: "Etikete göre filtrele", value: "all",
-    options: [{ value: "all", label: "Tüm etiketler", icon: "tag" }, ...TAGS.map((t) => ({ value: t, label: t, dot: `tag-${t.toLowerCase()}` }))],
+    options: [{ value: "all", label: "Tüm Etiketler", icon: "tag" }, ...TAGS.map((t) => ({ value: t, label: t, dot: `tag-${t.toLowerCase()}` }))],
     onChange: (v) => { state.filters.tag = v; renderTasks(); },
   });
   $("filterSlots").append(assigneeFilter.el, tagFilter.el);
@@ -1344,14 +1341,14 @@ function wire() {
 
 async function archiveProject(project, modal) {
   const { confirmed } = await confirmDialog({
-    title: "Projeyi pasife al",
+    title: "Projeyi Pasife Al",
     message: `"${project.name}" projesi pasife alınacak.`,
     details: [
       "Proje tüm üyeler için listelerden kaldırılır.",
       "Görevler, üyeler, sütunlar ve mesajlar veritabanında korunur; kalıcı silme yapılmaz.",
       "Üzerimdeki Projeler > Pasif projeler bölümünden geri alınabilir.",
     ],
-    confirmLabel: "Pasife al",
+    confirmLabel: "Pasife Al",
     danger: true,
     onConfirm: () => Api.projects.archive(project.id),
     success: `"${project.name}" pasife alındı.`,
