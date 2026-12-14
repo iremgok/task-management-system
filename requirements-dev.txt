@@ -1,3 +1,5 @@
 -r requirements.txt
-# Uçtan uca arayüz testleri (tests/e2e). Sistemdeki Edge/Chrome kullanılır.
+# Tarayıcı testleri: tests/test_ui.py (pytest-playwright, Chromium) ve tests/e2e (sistemdeki Edge/Chrome).
+# Kurulumdan sonra: python -m playwright install chromium
 playwright>=1.45
+pytest-playwright>=0.5

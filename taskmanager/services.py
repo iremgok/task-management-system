@@ -21,6 +21,7 @@ from flask import current_app
 
 from . import notifications
 from . import repository as repo
+from .validators import PROJECT_NAME_MAX, clean_project_name, validate_project_name
 
 PRIORITIES = ("Düşük", "Orta", "Yüksek")
 STATUSES = ("Yapılacak", "Devam Ediyor", "Tamamlandı")
@@ -36,7 +37,6 @@ NOTE_COLORS = ("yellow", "green", "blue", "purple", "pink", "orange", "gray")
 EVENT_KINDS = ("Toplantı", "Etkinlik")
 EVENT_RESPONSES = ("Bekliyor", "Katılıyor", "Katılmıyor")
 
-PROJECT_NAME_MAX = 100
 PROJECT_DESCRIPTION_MAX = 1000
 TASK_TITLE_MAX = 150
 TASK_DESCRIPTION_MAX = 2000
@@ -284,7 +284,11 @@ def list_projects(user, *, archived=False):
 
 
 def _clean_project_name(payload):
-    return clean_text(payload.get("name"), "Proje adı", PROJECT_NAME_MAX, field="name")
+    """Kural validators.validate_project_name'dedir; geçersizse anlaşılır hata mesajı üretilir (400)."""
+    value = payload.get("name")
+    if validate_project_name(value):
+        return clean_project_name(value)
+    return clean_text(value, "Proje adı", PROJECT_NAME_MAX, field="name")  # uygun mesajla ServiceError fırlatır
 
 
 def _clean_project_fields(payload, current=None):

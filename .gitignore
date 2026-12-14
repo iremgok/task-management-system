@@ -6,3 +6,4 @@ instance/
 .pytest_cache/
 .env
 tests/e2e/screenshots/
+test-results/

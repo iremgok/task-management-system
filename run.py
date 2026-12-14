@@ -6,6 +6,8 @@ Ayarlar ortam değişkenlerinden veya proje kökündeki .env dosyasından okunur
 
 import logging
 import os
+import socket
+import sys
 
 try:
     from dotenv import load_dotenv
@@ -21,14 +23,26 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(nam
 
 app = create_app()
 
+def _port_in_use(host, port):
+    """Windows aynı porta ikinci bir sunucunun bağlanmasına hata vermeden izin verebilir; o durumda
+    istekler eski sunucuya (başka bir veritabanına) gidebilir. Bu yüzden başlamadan önce kontrol edilir."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex((host, port)) == 0
+
+
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG", "1").lower() in {"1", "true", "yes", "on"}
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "5000"))
+    is_reloader_child = os.environ.get("WERKZEUG_RUN_MAIN") == "true"
+    if not is_reloader_child:
+        if _port_in_use(host, port):
+            sys.exit(f"HATA: {host}:{port} zaten kullanımda (başka bir TaskFlow sunucusu açık olabilir). "
+                     f"Önce onu kapatın (Ctrl+C) veya farklı bir port seçin: $env:PORT = \"5001\"")
+        print(f" * Veritabanı: {os.path.abspath(app.config['DATABASE'])}")
     # Debug modunda Werkzeug, kodu izleyen bir ana süreç + asıl sunucu süreci çalıştırır.
     # Zamanlayıcıyı yalnızca asıl sunucu sürecinde başlatarak çift çalışmayı önlüyoruz.
-    if not debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    if not debug or is_reloader_child:
         start_scheduler(app)
-    app.run(
-        host=os.environ.get("HOST", "127.0.0.1"),
-        port=int(os.environ.get("PORT", "5000")),
-        debug=debug,
-    )
+    app.run(host=host, port=port, debug=debug)
