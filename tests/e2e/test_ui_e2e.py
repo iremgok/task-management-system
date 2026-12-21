@@ -321,7 +321,7 @@ def test_create_task_with_lead_and_effort_points(page):
     page.screenshot(path=SHOTS / "task-form.png")
 
     # puan seçenekleri yalnızca 1,2,3,5,8,13
-    assert form.locator(".effort-option").all_inner_texts() == ["0", "1", "2", "3", "5", "8", "13"]
+    assert form.locator(".effort-option").all_inner_texts() == ["1", "2", "3", "5", "8", "13"]
 
     # yürütücü listesinde yalnızca Yürütücü rolündekiler
     form.locator('[data-field="lead_person_id"] .select-trigger').click()
@@ -926,14 +926,10 @@ def test_effort_zero_other_tag_and_subtasks_on_create(page):
     assert "HUKUK" in card.locator(".tag").inner_text()
     subs = api(page, f"/api/tasks/{task['id']}/subtasks")["data"]
     assert (subs[0]["assigned_person_name"], subs[0]["effort_points"]) == (member["name"], 5)
-    # 0 puanlı görev
-    page.click("#toggleTaskForm")
-    page.wait_for_timeout(350)
-    form.locator("input[type=text]").first.fill("E2E puansız")
-    form.locator('.effort-option[data-points="0"]').click()
-    form.locator("button[type=submit]").click()
-    page.wait_for_selector(".task-card:has-text('E2E puansız')")
-    assert next(t for t in board(page, pid)["tasks"] if t["title"] == "E2E puansız")["effort_points"] == 0
+    # 0 puan seçeneği yok (tasarım: yalnızca 1, 2, 3, 5, 8, 13); API de reddeder
+    assert page.locator('#taskCreate .effort-option[data-points="0"]').count() == 0
+    assert api(page, f"/api/projects/{pid}/tasks", "POST",
+               {"title": "E2E puansız", "priority": "Orta", "effort_points": 0})["status"] == 400
     # Alt görev düzenleme penceresinde başka kişiye, daha düşük puanla atanır
     page.locator(f".task-card[data-id='{task['id']}']").click()
     page.wait_for_selector(".subtask")

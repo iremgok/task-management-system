@@ -15,10 +15,19 @@ def _task(client, pid, **kw):
     return client.post(f"/api/projects/{pid}/tasks", json=body)
 
 
-def test_zero_points_and_other_tag(client, setup):
+def test_zero_points_rejected_and_other_tag(app, client, setup):
     pid = setup["pid"]
-    t = _task(client, pid, effort_points=0, tag="OTHER", custom_tag="  Toplantı notu  ").get_json()
-    assert (t["effort_points"], t["tag"], t["custom_tag"]) == (0, "OTHER", "Toplantı notu")
+    # İş yükü puanı yalnızca 1, 2, 3, 5, 8, 13 (tasarım belgesi): 0 sunucuda ve veritabanında reddedilir
+    assert _task(client, pid, effort_points=0).get_json()["field"] == "effort_points"
+    conn = sqlite3.connect(app.config["DATABASE"])
+    try:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO tasks (project_id, task_number, title, priority, effort_points) "
+                         "VALUES (?, 999, 'x', 'Orta', 0)", (pid,))
+    finally:
+        conn.close()
+    t = _task(client, pid, effort_points=1, tag="OTHER", custom_tag="  Toplantı notu  ").get_json()
+    assert (t["effort_points"], t["tag"], t["custom_tag"]) == (1, "OTHER", "Toplantı notu")
     assert _task(client, pid, tag="OTHER").get_json()["field"] == "custom_tag"           # metin zorunlu
     assert _task(client, pid, tag="OTHER", custom_tag="x" * 31).get_json()["field"] == "custom_tag"
     # diğer etiketlerde custom_tag yok sayılır
@@ -166,11 +175,46 @@ def test_v4_database_is_migrated_to_v5(tmp_path):
 
     app = create_app({"TESTING": True, "DATABASE": str(path)})
     conn = database.connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == database.SCHEMA_VERSION == 5
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == database.SCHEMA_VERSION == 6
     assert conn.execute("SELECT title, task_number, effort_points FROM tasks").fetchall()[0][:] == ("Eski", 1, 3)
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("SELECT effort_points FROM subtasks").fetchone()[0] == 0
     conn.close()
     c = login(app, "a@x.com")
-    assert _task(c, pid, effort_points=0, tag="OTHER", custom_tag="Yeni").status_code == 201
+    assert _task(c, pid, effort_points=1, tag="OTHER", custom_tag="Yeni").status_code == 201
     assert c.get("/api/note-pages/default").status_code == 200
+
+
+def test_v5_database_is_migrated_to_v6(tmp_path):
+    """v5'te 0 puan geçerliydi; v6'da tasks yeniden kurulur, 0 puanlı görev 1 olur, diğer veriler korunur."""
+    from taskmanager import database
+
+    path = tmp_path / "v5.sqlite3"
+    app = create_app({"TESTING": True, "DATABASE": str(path)})
+    c = app.test_client()
+    c.environ_base["HTTP_X_REQUESTED_WITH"] = "fetch"
+    c.post("/api/auth/register", json={"name": "A", "email": "a@x.com", "password": PASSWORD})
+    pid = c.post("/api/projects", json={"name": "P"}).get_json()["id"]
+    task = c.post(f"/api/projects/{pid}/tasks", json={"title": "Sıfır", "priority": "Orta", "effort_points": 3}).get_json()
+    c.post(f"/api/tasks/{task['id']}/subtasks", json={"title": "Alt"})
+    # v5'e geri götür: 0'a izin veren eski tasks tablosu
+    conn = database.connect(str(path))
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("BEGIN")
+    database._rebuild_tasks(conn, database.TASKS_V5_DDL, "tasks_v5")
+    conn.execute("UPDATE tasks SET effort_points = 0")
+    conn.execute("COMMIT")
+    conn.execute("PRAGMA user_version = 5")
+    conn.close()
+
+    app = create_app({"TESTING": True, "DATABASE": str(path)})
+    conn = sqlite3.connect(path)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert conn.execute("SELECT title, task_number, effort_points FROM tasks").fetchall() == [("Sıfır", 1, 1)]
+        assert conn.execute("SELECT COUNT(*) FROM subtasks").fetchone()[0] == 1
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        conn.close()
+    c = login(app, "a@x.com")
+    assert _task(c, pid, effort_points=0).status_code == 400

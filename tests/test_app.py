@@ -380,18 +380,18 @@ def test_db_check_rejects_blank_title(app, setup):
         _sql(app, "INSERT INTO tasks (project_id, task_number, title, priority, effort_points) VALUES (?, 99, '   ', 'Orta', 3)", (setup["pid"],))
 
 
-@pytest.mark.parametrize("points", [0, 1, 2, 3, 5, 8, 13])
+@pytest.mark.parametrize("points", [1, 2, 3, 5, 8, 13])
 def test_valid_effort_points(client, setup, points):
     assert make_task(client, setup["pid"], effort_points=points).status_code == 201
 
 
-@pytest.mark.parametrize("points", [4, 6, 10, 21, -1, None, True, "abc", 2.5])
+@pytest.mark.parametrize("points", [0, 4, 6, 10, 21, -1, None, True, "abc", 2.5])
 def test_invalid_effort_points(client, setup, points):
     assert make_task(client, setup["pid"], effort_points=points).status_code == 400
 
 
 def test_db_check_rejects_invalid_effort(app, setup):
-    for points in (4, 6, 10):
+    for points in (0, 4, 6, 10):
         with pytest.raises(sqlite3.IntegrityError):
             _sql(app, "INSERT INTO tasks (project_id, task_number, title, priority, effort_points) VALUES (?, ?, 'x', 'Orta', ?)",
                  (setup["pid"], 100 + points, points))

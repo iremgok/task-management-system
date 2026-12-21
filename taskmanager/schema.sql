@@ -1,4 +1,4 @@
--- TaskFlow - SQLite şeması (sürüm 5)
+-- TaskFlow - SQLite şeması (sürüm 6)
 -- Tüm ifadeler "IF NOT EXISTS" kullanır; uygulama her açılışta güvenle çalıştırabilir.
 -- Eski veritabanları database.py içindeki geçişlerle bu şemaya yükseltilir.
 --
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     status             TEXT    NOT NULL DEFAULT 'Yapılacak'
                        CHECK (status IN ('Yapılacak', 'Devam Ediyor', 'Tamamlandı')),
     effort_points      INTEGER NOT NULL
-                       CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13)),
+                       CHECK (effort_points IN (1, 2, 3, 5, 8, 13)),
     assigned_person_id INTEGER NULL REFERENCES people(id),
     description        TEXT    NOT NULL DEFAULT '',
     note               TEXT    NOT NULL DEFAULT '',

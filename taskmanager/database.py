@@ -8,7 +8,7 @@ import click
 from flask import current_app, g
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 logger = logging.getLogger("taskmanager.database")
 
@@ -287,17 +287,24 @@ def _columns(conn, table):
     return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
 
 
+def _rebuild_tasks(conn, ddl, temp_name, before_copy=None):
+    """tasks tablosunu verileri koruyarak yeni CHECK kısıtlarıyla yeniden kurar (transaction içinde çağrılır)."""
+    if before_copy:
+        conn.execute(before_copy)
+    old = _columns(conn, "tasks")
+    conn.execute(ddl)
+    new = _columns(conn, temp_name)
+    shared = ", ".join(c for c in new if c in old)
+    conn.execute(f"INSERT INTO {temp_name} ({shared}) SELECT {shared} FROM tasks")
+    conn.execute("DROP TABLE tasks")
+    conn.execute(f"ALTER TABLE {temp_name} RENAME TO tasks")
+
+
 def _migrate_v5(conn):
     conn.execute("PRAGMA foreign_keys = OFF")  # tablo yeniden kurulurken (transaction dışında ayarlanmalı)
     try:
         conn.execute("BEGIN")
-        old = _columns(conn, "tasks")
-        conn.execute(TASKS_V5_DDL)
-        new = _columns(conn, "tasks_v5")
-        shared = ", ".join(c for c in new if c in old)
-        conn.execute(f"INSERT INTO tasks_v5 ({shared}) SELECT {shared} FROM tasks")
-        conn.execute("DROP TABLE tasks")
-        conn.execute("ALTER TABLE tasks_v5 RENAME TO tasks")
+        _rebuild_tasks(conn, TASKS_V5_DDL, "tasks_v5")
         for table, column, ddl in _V5_COLUMNS:
             if column not in _columns(conn, table):
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
@@ -311,7 +318,34 @@ def _migrate_v5(conn):
         conn.execute("PRAGMA foreign_keys = ON")
 
 
-MIGRATIONS = ((1, _run_script(_MIGRATION_V2)), (2, _run_script(_MIGRATION_V3)), (3, _migrate_v4), (4, _migrate_v5))
+# Sürüm 5 -> 6: görev iş yükü puanı yeniden yalnızca 1, 2, 3, 5, 8, 13 (tasarım belgesindeki kural; 0 kaldırıldı).
+# Varsa 0 puanlı görevler 1 puana yükseltilir (kayıt silinmez). Alt görevlerdeki 0 ("puan verilmemiş") değişmez.
+TASKS_V6_DDL = TASKS_V5_DDL.replace("tasks_v5", "tasks_v6").replace(
+    "effort_points      INTEGER NOT NULL CHECK (effort_points IN (0, 1, 2, 3, 5, 8, 13))",
+    "effort_points      INTEGER NOT NULL CHECK (effort_points IN (1, 2, 3, 5, 8, 13))")
+assert "IN (1, 2, 3, 5, 8, 13)" in TASKS_V6_DDL
+
+
+def _migrate_v6(conn):
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN")
+        zero = conn.execute("SELECT COUNT(*) FROM tasks WHERE effort_points = 0").fetchone()[0]
+        _rebuild_tasks(conn, TASKS_V6_DDL, "tasks_v6", before_copy="UPDATE tasks SET effort_points = 1 WHERE effort_points = 0")
+        for statement in _schema_statements():
+            conn.execute(statement)
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise sqlite3.IntegrityError(f"Yabancı anahtar hatası: {problems[:3]}")
+        conn.execute("COMMIT")
+        if zero:
+            logger.info("%s görevin 0 olan iş yükü puanı 1 yapıldı.", zero)
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
+MIGRATIONS = ((1, _run_script(_MIGRATION_V2)), (2, _run_script(_MIGRATION_V3)), (3, _migrate_v4), (4, _migrate_v5),
+              (5, _migrate_v6))
 
 
 def migrate(conn: sqlite3.Connection) -> None:

@@ -75,7 +75,7 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 | Üzerimdeki Projeler | Tamamlanma yüzdesine göre (yüksekten düşüğe) sıralı kartlar; üzerine gelince / ⓘ ile proje detayı ve tamamlanma yüzdesi |
 | Proje oluşturma | Ad, **tür**, **Proje Lideri**, **üyeler** ve **açıklama**; eklenen kişilere e-posta |
 | Proje içi | En sağda mor **Düzenle** butonu (**Projeyi Sil** = pasif silme dahil); üyeler yalnızca **profil fotoğrafıyla** (ad tooltip'te, tıklayınca istatistik + işlemler); üyeler alanının en sağındaki **+** ile kayıtlı kişiler arasından ekleme |
-| Görevler | Sade kart (başlık, #numara, etiket, avatar); üzerine gelince tüm ayrıntılar; iş yükü puanı **0, 1, 2, 3, 5, 8, 13**; **DİĞER** etiketi (serbest etiket adı); oluştururken ve düzenlerken **alt görevler** — her alt görev ayrı bir kişiye, ana görevden **düşük puanla** atanabilir |
+| Görevler | Sade kart (başlık, #numara, etiket, avatar); üzerine gelince tüm ayrıntılar; iş yükü puanı **1, 2, 3, 5, 8, 13**; **DİĞER** etiketi (serbest etiket adı); oluştururken ve düzenlerken **alt görevler** — her alt görev ayrı bir kişiye, ana görevden **düşük puanla** atanabilir |
 | Kanban | Varsayılan 3 sütun + **özel sütunlar**; tüm sütunlar (Yapılacak / Devam Ediyor / Tamamlandı dahil) yeniden adlandırılabilir, renklendirilebilir ve **silinebilir** (görevler seçilen sütuna taşınır; en az bir sütun kalır); **göz ikonu** ile daraltma; sürükle-bırak |
 | Notlar | Kanban'ın üstünde **serbest metin alanı** (madde / numaralı liste, boyutlandırılabilir, otomatik kayıt); kişisel not kartları (Kanban + Tablo, 7 renk, takvim tarihi); sidebar'da Notlar'ın yanındaki **+** ile yeni **not sayfaları** |
 | Takvim | Aylık görünüm + gün ajandası; **büyüt / küçült** (4 boyut); toplantı/etkinlik ve **takvime not**; **resmi tatil, dini bayram ve özel gün** ikonları; proje üyelerini davet (e-posta), davete yanıt |
@@ -89,8 +89,8 @@ yönetici bilgilerini doldurur (demo şifresi değiştirildiğinde bu ipucu otom
 
 - **Proje adı** 1–100, **görev başlığı** 1–150 karakter; baştaki/sondaki boşluklar temizlenir, yalnızca boşluktan
   oluşan değerler reddedilir. Kontrol arayüzde, sunucuda ve veritabanı `CHECK` kısıtında yapılır.
-- **İş yükü puanı** saat değildir; yalnızca **0, 1, 2, 3, 5, 8, 13** (arayüzde yalnızca bu seçenekler, sunucuda
-  doğrulama, veritabanında `CHECK`). 4, 6, 10 gibi değerler reddedilir. Alt görevin puanı 0 veya ana görevin
+- **İş yükü puanı** saat değildir; yalnızca **1, 2, 3, 5, 8, 13** (arayüzde yalnızca bu seçenekler, sunucuda
+  doğrulama, veritabanında `CHECK`). 0, 4, 6, 10 gibi değerler reddedilir. Alt görevin puanı 0 (puan verilmemiş) veya ana görevin
   puanından düşük olmalıdır.
 - **E-posta benzersizliği büyük/küçük harfe duyarlıdır:** `Ali@x.com` ve `ali@x.com` iki ayrı kayıttır
   (veritabanında BINARY karşılaştırmalı `UNIQUE`). Girişte e-posta birebir aynı yazımla kullanılmalıdır.
@@ -129,7 +129,7 @@ flask --app taskmanager send-reminders
 ## Testler
 
 ```bash
-pytest                       # 130 birim/API testi: iş kuralları, yetkilendirme, geçiş (v1 → v5), bildirimler, yeni özellikler
+pytest                       # 158 birim/API testi: iş kuralları, yetkilendirme, geçiş (v1 → v6), laboratuvar testleri (test_unit, test_api, test_ui), bildirimler, yeni özellikler
 ```
 
 Gerçek tarayıcıyla uçtan uca kabul testleri (sistemdeki Microsoft Edge kullanılır):

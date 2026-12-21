@@ -7,3 +7,7 @@ instance/
 .env
 tests/e2e/screenshots/
 test-results/
+
+# Ders raporları, tasarım belgesi, test çıktıları ve ekran görüntüleri (yalnızca yerelde tutulur)
+docs/
+*.docx

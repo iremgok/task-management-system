@@ -25,7 +25,8 @@ from .validators import PROJECT_NAME_MAX, clean_project_name, validate_project_n
 
 PRIORITIES = ("Düşük", "Orta", "Yüksek")
 STATUSES = ("Yapılacak", "Devam Ediyor", "Tamamlandı")
-EFFORT_POINTS = (0, 1, 2, 3, 5, 8, 13)
+EFFORT_POINTS = (1, 2, 3, 5, 8, 13)          # görev iş yükü puanı (tasarım belgesi)
+SUBTASK_POINTS = (0,) + EFFORT_POINTS         # alt görevde 0 = puan verilmemiş
 TAGS = ("FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION", "OTHER")
 LANGUAGES = ("tr", "en")
 THEMES = ("light", "dark")
@@ -871,7 +872,8 @@ def _clean_subtask(project_id, parent_points, data, current=None):
         out["assigned_person_id"] = assignee
     if "effort_points" in data:
         points = data.get("effort_points")
-        points = 0 if points in (None, "") else parse_effort(points)
+        no_points = points is None or points == "" or (type(points) is int and points == 0)
+        points = 0 if no_points else parse_effort(points)
         if points and points >= parent_points:
             raise ServiceError(f"Alt görevin puanı ana görevin puanından ({parent_points}) düşük olmalıdır.",
                                field="effort_points")

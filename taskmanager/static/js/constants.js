@@ -10,7 +10,9 @@ export const DONE = "Tamamlandı";
 export const PRIORITIES = ["Düşük", "Orta", "Yüksek"];
 export const PRIORITY_KEY = { "Düşük": "low", "Orta": "mid", "Yüksek": "high" };
 
-export const EFFORT_POINTS = [0, 1, 2, 3, 5, 8, 13];
+export const EFFORT_POINTS = [1, 2, 3, 5, 8, 13];
+/** Alt görev puanı: 0 = puan verilmemiş. */
+export const SUBTASK_POINTS = [0, ...EFFORT_POINTS];
 export const TAGS = ["FEATURE", "FIX", "BUG", "IMPROVEMENT", "RESEARCH", "DOCUMENTATION", "OTHER"];
 /** Etiketin görünen adı; "OTHER" = DİĞER (görevde serbest metinle yazılır). */
 export function tagLabel(tag, custom) {

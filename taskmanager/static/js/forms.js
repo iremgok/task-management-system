@@ -1,6 +1,6 @@
 // Formlar: proje, kullanıcı (kişi) ve görev formları (oluşturma + düzenleme), alan/hata bileşenleri.
 import { Api } from "./api.js";
-import { EFFORT_POINTS, LEAD, LIMITS, PRIORITIES, PRIORITY_KEY, PROJECT_TYPES, STATUSES, STATUS_META, TAGS, tagLabel } from "./constants.js";
+import { EFFORT_POINTS, LEAD, SUBTASK_POINTS, LIMITS, PRIORITIES, PRIORITY_KEY, PROJECT_TYPES, STATUSES, STATUS_META, TAGS, tagLabel } from "./constants.js";
 import { avatar, h, icon, sortByName, uid } from "./dom.js";
 import { createMultiSelect, createSelect, openModal, runAction, toast } from "./ui.js";
 import { validatePerson, validateProjectName, validateTask } from "./validation.js";
@@ -438,7 +438,7 @@ export function createTaskForm({ task = null, members = [], today, withStatus = 
  * @param onChange() alt görev sayısı/ilerlemesi değişince (panoyu tazelemek için)
  */
 function subtaskPointOptions(parentPoints) {
-  return EFFORT_POINTS.filter((p) => p === 0 || p < parentPoints).map((p) => ({ value: p, label: p === 0 ? "0 puan" : `${p} puan` }));
+  return SUBTASK_POINTS.filter((p) => p === 0 || p < parentPoints).map((p) => ({ value: p, label: p === 0 ? "0 puan" : `${p} puan` }));
 }
 
 /** Yeni görev formunda alt görev listesi (görevle birlikte kaydedilir). */
